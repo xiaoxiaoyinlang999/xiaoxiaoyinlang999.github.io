@@ -1,5 +1,242 @@
 /* Hallmark v2.0.0 · arcade: ember/grille · genre atmospheric · dealt personal-self-intro-hacker-gamer-8974·cab14bd0·2026-11-26·r0 (1/3) · shape: Marquee hero + score line + two-player wells + menu list */
 /* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V4 · weakest: E · the joystick photo and real repo numbers carry specificity; execution keeps to theme tokens and press physics so nothing drifts into generic dark-portfolio */
+/* Silver Wolf ghost layer 2026-11-30: 渐进彩蛋（glitch/ticker/暗房/终端），手法借鉴 anjia-zufang；动画全包 no-preference */
+
+/* ===== Silver Wolf ghost layer ===== */
+
+/* nav 暗房入口：低调，hover 才显形 */
+.nav-dr {
+  margin-left: var(--space-sm);
+  padding: 0.2rem 0.45rem;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  color: var(--color-muted);
+  font-family: var(--font-outlier);
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.nav-dr:hover, .nav-dr:focus-visible { opacity: 1; border-color: var(--color-rule); color: var(--color-accent-2); }
+
+/* footer 999 埋点 */
+.hot999 {
+  color: var(--color-accent-2);
+  cursor: pointer;
+  border-bottom: 1px dotted var(--color-accent);
+}
+.hot999:hover { color: var(--color-accent); }
+.sw-she { color: var(--color-accent-2); font-style: normal; }
+
+/* toast */
+#sw-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.4rem;
+  transform: translate(-50%, 0.6rem);
+  padding: 0.5rem 0.9rem;
+  background: var(--color-paper-3);
+  border: var(--rule-hair) solid var(--color-accent);
+  border-radius: var(--radius-card);
+  color: var(--color-ink);
+  font-family: var(--font-outlier);
+  font-size: 0.85rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+  z-index: 90;
+}
+#sw-toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* hero canvas glitch：短促位移+色散，180ms 内 3 步进，≤3 闪/秒 */
+@media (prefers-reduced-motion: no-preference) {
+  .sw-glitch {
+    animation: sw-glitch-kf 180ms steps(3, end) 1;
+    filter: drop-shadow(1px 0 0 var(--color-crt-r)) drop-shadow(-1px 0 0 var(--color-crt-b));
+  }
+  @keyframes sw-glitch-kf {
+    0% { transform: translate(0, 0); }
+    34% { transform: translate(-3px, 1px); }
+    67% { transform: translate(2px, -1px); }
+    100% { transform: translate(0, 0); }
+  }
+}
+
+/* ticker：真数据动态条 */
+#sw-ticker {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0.45rem 0.8rem;
+  background: color-mix(in oklab, var(--color-shade) 88%, transparent);
+  border-top: var(--rule-hair) solid var(--color-rule);
+  font-family: var(--font-outlier);
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  z-index: 80;
+}
+#sw-ticker .sw-tick-x {
+  flex: none;
+  width: 1.6rem; height: 1.6rem;
+  background: none;
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+#sw-ticker .sw-tick-x:hover { color: var(--color-accent-2); border-color: var(--color-accent); }
+.sw-tick-track { display: inline-flex; gap: 2.5rem; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .sw-tick-track { animation: sw-tick-scroll 40s linear infinite; }
+  #sw-ticker.paused .sw-tick-track { animation-play-state: paused; }
+}
+@keyframes sw-tick-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* 暗房：全屏黑 + 手电筒径向遮罩 */
+#sw-dr {
+  position: fixed;
+  inset: 0;
+  background: oklch(3% 0.01 315);
+  z-index: 95;
+  color: var(--color-ink);
+}
+#sw-dr .sw-dr-x {
+  position: absolute;
+  top: 0.9rem; right: 1.1rem;
+  z-index: 3;
+  width: 2.2rem; height: 2.2rem;
+  background: none;
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  color: var(--color-muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+#sw-dr .sw-dr-x:hover { color: var(--color-accent); border-color: var(--color-accent); }
+.sw-dr-hint {
+  position: absolute;
+  inset-inline: 0;
+  top: 1rem;
+  text-align: center;
+  font-family: var(--font-outlier);
+  font-size: 0.8rem;
+  color: oklch(55% 0.02 315);
+  pointer-events: none;
+}
+.sw-dr-torch {
+  position: absolute;
+  inset: 0;
+  cursor: none;
+  --mx: 50vw; --my: 50vh;
+  background: radial-gradient(
+    circle 190px at var(--mx) var(--my),
+    oklch(18% 0.02 315) 0%,
+    oklch(8% 0.01 315) 52%,
+    oklch(2% 0.005 315) 100%
+  );
+}
+.sw-dr-spot {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  gap: 0.3rem;
+  max-width: 15rem;
+  padding: 0.7rem 0.9rem;
+  background: oklch(12% 0.02 315 / 92%);
+  border: var(--rule-hair) solid oklch(30% 0.04 315);
+  border-radius: var(--radius-card);
+  text-align: left;
+  color: var(--color-ink-2);
+  font-family: var(--font-body);
+  cursor: pointer;
+  opacity: 0.28;
+  filter: blur(0.6px);
+  transition: opacity var(--dur-micro) var(--ease-out), filter var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.sw-dr-spot:hover, .sw-dr-spot:focus-visible { opacity: 1; filter: none; border-color: var(--color-accent-2); }
+.sw-dr-spot b { font-family: var(--font-outlier); font-size: 0.95rem; color: var(--color-accent-2); }
+.sw-dr-spot span { font-size: 0.82rem; line-height: 1.5; color: var(--color-muted); }
+.sw-dr-spot.found { opacity: 1; filter: none; border-color: var(--color-accent); cursor: default; }
+.sw-dr-spot.found b { color: var(--color-accent); }
+
+/* 终端浮层 */
+#sw-term {
+  position: fixed;
+  inset: 0;
+  background: oklch(4% 0.01 315 / 92%);
+  display: grid;
+  place-items: center;
+  z-index: 96;
+  padding: var(--space-sm);
+}
+.sw-term-box {
+  width: min(640px, 100%);
+  background: oklch(10% 0.015 315);
+  border: var(--rule-bar) solid oklch(45% 0.08 140);
+  border-radius: var(--radius-card);
+  box-shadow: 0 0 40px oklch(40% 0.1 140 / 25%);
+}
+.sw-term-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.8rem;
+  border-bottom: var(--rule-hair) solid oklch(25% 0.04 140);
+  font-family: var(--font-outlier);
+  font-size: 0.8rem;
+  color: oklch(75% 0.14 140);
+}
+.sw-term-x {
+  background: none;
+  border: none;
+  color: var(--color-muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.sw-term-x:hover { color: var(--color-accent); }
+.sw-term-body {
+  margin: 0;
+  padding: 1rem;
+  min-height: 15rem;
+  font-family: var(--font-outlier);
+  font-size: 0.85rem;
+  line-height: 1.7;
+  color: oklch(80% 0.16 140);
+  white-space: pre-wrap;
+}
+.sw-term-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.8rem;
+  border-top: var(--rule-hair) solid oklch(25% 0.04 140);
+  font-family: var(--font-outlier);
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+.sw-term-foot #sw-mute {
+  background: none;
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  padding: 0.25rem 0.6rem;
+  color: var(--color-ink-2);
+  font-family: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.sw-term-foot #sw-mute:hover { border-color: var(--color-accent-2); color: var(--color-accent-2); }
+
+/* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V4 · weakest: E · the joystick photo and real repo numbers carry specificity; execution keeps to theme tokens and press physics so nothing drifts into generic dark-portfolio */
 :root {
   --color-paper: oklch(14% 0.04 312);
   --color-paper-2: oklch(18.5% 0.042 312);
@@ -122,7 +359,7 @@ p { margin: 0; }
   color: var(--color-ink);
   text-transform: uppercase;
 }
-.nav ul { display: flex; gap: var(--space-md); list-style: none; margin: 0; padding: 0; }
+.nav ul { display: flex; gap: var(--space-md); list-style: none; margin: 0 0 0 auto; padding: 0; }
 .nav a {
   color: var(--color-ink-2);
   font-weight: 700;
