@@ -326,5 +326,29 @@ if (S.lv >= 2) startTicker();
 if (S.lv >= 2) tweakFooter();
 if (S.lv === 3 && !S.seenTerm) { S.seenTerm = true; save(); openTerm(); }
 
+/* ---------- 秘技：Konami = 第二个后门（老玩家不用翻线索） ---------- */
+const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+let kbuf = [];
+const lvFigure = () => [...document.querySelectorAll('.figures .figure')].find(f => f.textContent === '999' || f.textContent === '∞');
+function applyInfinity() {
+  const f = lvFigure();
+  if (f && S.infinity) f.textContent = '∞';
+}
+function unlockInfinity() {
+  S.infinity = true; save();
+  applyInfinity();
+  clue('konami');
+}
+addEventListener('keydown', e => {
+  if (e.target.closest('#sw-term, #sw-dr')) return;
+  kbuf.push(e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  if (kbuf.length > KONAMI.length) kbuf.shift();
+  if (kbuf.length === KONAMI.length && KONAMI.every((k, i) => kbuf[i] === k)) {
+    kbuf = [];
+    if (!S.infinity) unlockInfinity();
+  }
+});
+applyInfinity();
+
 detectCity();
 save();
