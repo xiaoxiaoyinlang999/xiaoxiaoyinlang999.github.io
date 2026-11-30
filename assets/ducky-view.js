@@ -74,6 +74,20 @@ function boot() {
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
 
+  // ---- 光标视差 + 呼吸浮动（C档 flair，2026-11-30）----
+  // 桌面未拖拽时模型轻偏向指针；拖拽/触屏/移动端不参与。呼吸在模型加载成功后启动。
+  const par = { tx: 0, ty: 0, x: 0, y: 0 };
+  let breathAmp = 0;
+  if (matchMedia('(pointer: fine)').matches && !reduceMotion && !still) {
+    canvas.addEventListener('pointermove', (e) => {
+      if (dragging) { par.tx = 0; par.ty = 0; return; }
+      const r = canvas.getBoundingClientRect();
+      par.tx = ((e.clientX - r.left) / r.width - 0.5) * 0.10;
+      par.ty = ((e.clientY - r.top) / r.height - 0.5) * 0.06;
+    }, { passive: true });
+    canvas.addEventListener('pointerleave', () => { par.tx = 0; par.ty = 0; });
+  }
+
   // ---- 帧循环（时间只从 rAF 取；隐藏页自停自恢复）----
   const clock = { last: null, frames: 0, acc: 0 };
   let running = false;
@@ -90,8 +104,11 @@ function boot() {
     }
     yaw.cur += (yaw.target - yaw.cur) * Math.min(1, dt * 10);
     pitch.cur += (pitch.target - pitch.cur) * Math.min(1, dt * 10);
-    root.rotation.y = YAW0 + yaw.cur;
-    root.rotation.x = pitch.cur;
+    par.x += (par.tx - par.x) * Math.min(1, dt * 6);
+    par.y += (par.ty - par.y) * Math.min(1, dt * 6);
+    root.rotation.y = YAW0 + yaw.cur + par.x;
+    root.rotation.x = pitch.cur + par.y;
+    root.position.y = breathAmp > 0 ? Math.sin(now * 1.4) * breathAmp : 0;
 
     renderer.render(scene, camera);
     clock.frames++; clock.acc += dt;
@@ -147,6 +164,7 @@ function boot() {
       camera.lookAt(0, 0, 0);
 
       note.textContent = '拖一拖，她会转。';
+      breathAmp = (!reduceMotion && !still) ? 0.018 : 0;
       if (!running) {
         running = true;
         requestAnimationFrame(frame);
