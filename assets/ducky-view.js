@@ -53,10 +53,9 @@ function boot() {
   addEventListener('resize', resize);
 
   // ---- 拖转 + 惯性 + 闲置自转 ----
-  // 双轴：水平拖转 yaw（带惯性），上下拖点头 pitch（限位 ±0.6rad，无惯性）
+  // 双轴均无限制：水平拖转 yaw（带惯性），上下拖点头 pitch（无惯性，拖到哪停哪）
   const yaw = { cur: 0, vel: 0, target: 0 };
   const pitch = { cur: 0, target: 0 };
-  const PITCH_MAX = 0.6;
   let dragging = false, lastX = 0, lastY = 0, idleSince = 0, moved = 0;
   canvas.addEventListener('pointerdown', (e) => {
     dragging = true; lastX = e.clientX; lastY = e.clientY; moved = 0; yaw.vel = 0;
@@ -68,7 +67,7 @@ function boot() {
     lastX = e.clientX; lastY = e.clientY;
     yaw.target += dx * 0.011;
     yaw.vel = dx * 0.011;
-    pitch.target = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch.target + dy * 0.008));
+    pitch.target += dy * 0.008;
     moved += Math.abs(dx) + Math.abs(dy);
   });
   const endDrag = () => { if (dragging) { dragging = false; idleSince = performance.now(); } };
