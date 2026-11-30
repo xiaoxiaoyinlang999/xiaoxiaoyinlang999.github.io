@@ -36,7 +36,10 @@ function boot() {
 
   const root = new THREE.Group();
   scene.add(root);
-  root.rotation.y = Math.PI;   // 朝向修正：源模型背对镜头（01:22 定的结论），验收时再微调
+  // 朝向修正：11-30 实测截图——上一版 +π 是给旧模型定的结论，换 ducky.glb 后
+  // 加 π 反而转到背面。源模型本就面向镜头（+Z），初始 0。若新模型朝向再变，改这里。
+  const YAW0 = 0;
+  root.rotation.y = YAW0;
 
   // ---- 尺寸 ----
   function resize() {
@@ -50,17 +53,23 @@ function boot() {
   addEventListener('resize', resize);
 
   // ---- 拖转 + 惯性 + 闲置自转 ----
-  const rot = { cur: 0, vel: 0, target: 0 };
-  let dragging = false, lastX = 0, idleSince = 0, moved = 0;
+  // 双轴：水平拖转 yaw（带惯性），上下拖点头 pitch（限位 ±0.6rad，无惯性）
+  const yaw = { cur: 0, vel: 0, target: 0 };
+  const pitch = { cur: 0, target: 0 };
+  const PITCH_MAX = 0.6;
+  let dragging = false, lastX = 0, lastY = 0, idleSince = 0, moved = 0;
   canvas.addEventListener('pointerdown', (e) => {
-    dragging = true; lastX = e.clientX; moved = 0; rot.vel = 0;
+    dragging = true; lastX = e.clientX; lastY = e.clientY; moved = 0; yaw.vel = 0;
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!dragging) return;
-    const dx = e.clientX - lastX; lastX = e.clientX;
-    rot.target += dx * 0.011;
-    rot.vel = dx * 0.011; moved += Math.abs(dx);
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    yaw.target += dx * 0.011;
+    yaw.vel = dx * 0.011;
+    pitch.target = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch.target + dy * 0.008));
+    moved += Math.abs(dx) + Math.abs(dy);
   });
   const endDrag = () => { if (dragging) { dragging = false; idleSince = performance.now(); } };
   canvas.addEventListener('pointerup', endDrag);
@@ -75,13 +84,15 @@ function boot() {
     clock.last = now;
 
     if (!dragging) {
-      rot.target += rot.vel;                 // 惯性
-      rot.vel *= Math.pow(0.04, dt);         // 指数衰减，帧率无关
+      yaw.target += yaw.vel;                 // 惯性
+      yaw.vel *= Math.pow(0.04, dt);         // 指数衰减，帧率无关
       const idle = reduceMotion || still ? Infinity : now * 1000 - idleSince;
-      if (idle > 3000) rot.target += dt * 0.25;   // 闲置 3 秒慢自转
+      if (idle > 3000) yaw.target += dt * 0.25;   // 闲置 3 秒慢自转
     }
-    rot.cur += (rot.target - rot.cur) * Math.min(1, dt * 10);
-    root.rotation.y = Math.PI + rot.cur;
+    yaw.cur += (yaw.target - yaw.cur) * Math.min(1, dt * 10);
+    pitch.cur += (pitch.target - pitch.cur) * Math.min(1, dt * 10);
+    root.rotation.y = YAW0 + yaw.cur;
+    root.rotation.x = pitch.cur;
 
     renderer.render(scene, camera);
     clock.frames++; clock.acc += dt;
@@ -94,7 +105,7 @@ function boot() {
   window.GD = {
     report() {
       return { frames: clock.frames, avgFrameMs: clock.frames ? (clock.acc / clock.frames * 1000).toFixed(2) : 'n/a',
-               dpr: renderer.getPixelRatio(), rotY: (root.rotation.y - Math.PI).toFixed(2),
+               dpr: renderer.getPixelRatio(), rotY: (root.rotation.y - YAW0).toFixed(2), pitch: pitch.cur.toFixed(2),
                drawCalls: renderer.info.render.calls, still, reduceMotion };
     },
   };
@@ -113,7 +124,12 @@ function boot() {
       const { GLTFLoader } = await import('./GLTFLoader.js');
       const gltf = await new Promise((res, rej) => {
         new GLTFLoader().load('./assets/ducky.glb', res,
-          (ev) => { if (ev.total) note.textContent = `本体加载中 ${(ev.loaded / ev.total * 100) | 0}%`; },
+          (ev) => {
+            // Pages 开 gzip：total 是压缩字节、loaded 是解压字节，loaded 会超 total
+            // → 限幅 100；total 缺失时改报 MB
+            if (ev.total) note.textContent = `本体加载中 ${Math.min(100, ev.loaded / ev.total * 100) | 0}%`;
+            else note.textContent = `本体加载中 ${(ev.loaded / 1048576).toFixed(1)}MB`;
+          },
           rej);
       });
 
