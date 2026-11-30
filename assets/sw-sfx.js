@@ -6,6 +6,19 @@ const SFX = (() => {
   let ctx = null, master = null, boxTimer = null, muted = false;
   const now = () => ctx.currentTime;
 
+  /* 过期音效丢弃闸（借鉴 grandtheftgta menu-audio.js 的 220ms 时序闸精神）
+   * 原版闸：迟到 >220ms 的 buffer 不播，防止旧导航事件的音效串到新页面。
+   * 本站变体：合成音效无异步迟到，改为 per-cue 防连击——
+   * minMs 内的重复事件直接丢（鼠标扫过一排链接只出第一声 tick）。
+   */
+  const lastCue = {};
+  function gate(name, minMs) {
+    const t = performance.now();
+    if (t - (lastCue[name] || 0) < minMs) return false;
+    lastCue[name] = t;
+    return true;
+  }
+
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     try {
@@ -52,9 +65,9 @@ const SFX = (() => {
   }
 
   /* 街机按键 blip */
-  function click() { tone(1180, 0.06, 0.14, 'square', 560); }
+  function click() { if (!gate('click', 60)) return; tone(1180, 0.06, 0.14, 'square', 560); }
   /* 极轻 hover tick */
-  function hover() { tone(2400, 0.02, 0.04, 'sine'); }
+  function hover() { if (!gate('hover', 40)) return; tone(2400, 0.02, 0.04, 'sine'); }
   /* 解锁提示：上行双音 */
   function unlock() {
     tone(660, 0.09, 0.12, 'triangle');
