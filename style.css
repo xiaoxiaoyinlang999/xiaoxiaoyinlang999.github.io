@@ -659,3 +659,49 @@ p { margin: 0; }
   .sw-chars span { animation: none; }
   .nav a::after { transition: none; }
 }
+
+/* ===== C档 flair：十字准星光标（C1）/ 滚动进度条（C4） ===== */
+html.sw-cross, html.sw-cross * { cursor: none; }
+#sw-cross-hair {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+#sw-cross-hair.off { opacity: 0; }
+.sw-cross-core {
+  display: block;
+  position: relative;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  transition: transform 0.18s var(--ease-out);
+}
+.sw-cross-core::before, .sw-cross-core::after { content: ""; position: absolute; background: var(--color-accent-2); }
+.sw-cross-core::before { left: 50%; top: 0; width: var(--rule-bar); height: 100%; translate: -50% 0; }
+.sw-cross-core::after { top: 50%; left: 0; height: var(--rule-bar); width: 100%; translate: 0 -50%; }
+.sw-cross-core i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border: var(--rule-bar) solid var(--color-accent-2);
+}
+#sw-cross-hair.on-h .sw-cross-core { transform: scale(1.4) rotate(45deg); }
+
+#sw-progress {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 4px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  z-index: 85;
+  pointer-events: none;
+}
