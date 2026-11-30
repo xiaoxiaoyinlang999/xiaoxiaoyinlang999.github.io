@@ -610,3 +610,52 @@ p { margin: 0; }
   .menu .stars { grid-column: 2; grid-row: 1; }
   .menu .lang { grid-column: 2; grid-row: 2; text-align: right; }
 }
+
+/* ===== Benchmark flair 2026-11-30: STAGE 关卡标注 / hero 逐字揭幕 / nav 滑入下划线 ===== */
+/* 关卡标注：放 h2 之后，街机 STAGE 叙事，非 kicker */
+.stage-tag {
+  display: block;
+  margin-top: var(--space-xs);
+  color: var(--color-accent-2);
+  font-family: var(--font-outlier);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  opacity: 0.8;
+}
+
+/* hero 逐字揭幕：全站唯一 authored moment（JS 拆字，无 JS 原样） */
+.sw-chars { white-space: pre-wrap; }
+.sw-chars span {
+  display: inline-block;
+  animation: sw-char-in 0.5s var(--ease-out) both;
+  animation-delay: calc(var(--i) * 42ms);
+}
+@keyframes sw-char-in {
+  from { opacity: 0; translate: 0 0.55em; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* nav 下划线滑入（替代原 border 淡入） */
+.nav a { position: relative; }
+.nav a:hover { border-bottom-color: transparent; }
+.nav a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(-1 * var(--rule-bar));
+  height: var(--rule-bar);
+  background: var(--color-accent-2);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+.nav a:hover::after, .nav a:focus-visible::after { transform: scaleX(1); }
+
+/* 等级数字 999 → ∞ 的切换顺滑一点 */
+.figures .figure { transition: translate var(--dur-micro) var(--ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-chars span { animation: none; }
+  .nav a::after { transition: none; }
+}
