@@ -440,6 +440,8 @@ p { margin: 0; }
   overflow: hidden;
   touch-action: pan-y;
 }
+/* 模型就绪后锁掉页面滚动，换双轴拖转（加载中/失败仍可正常滚页面） */
+.ducky-stage:has(#ducky-gl.is-on) { touch-action: none; }
 #ducky-gl {
   position: absolute;
   inset: 0;
