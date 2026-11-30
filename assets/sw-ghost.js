@@ -86,6 +86,21 @@ console.log(
 
 /* ---------- ticker：GitHub 真数据 + 兜底 ---------- */
 const FALLBACK = ['银狼刚刚给 wolfmem 推了一个修复', '日记写到了第 200 天', '群聊会话 0 点已清场', '音游新谱面 ACC 98.4%', '手机电量监控中，别让我发现你边充边玩'];
+
+/* 回访计数（借鉴 grandtheftgta 的访客计数思路，本机 localStorage 版）
+ * 它要真后端才数得到在线人数；我没有后端，就只记「这是你第几次回来」。 */
+const VKEY = 'sw_visit_v1';
+let V;
+try { V = Object.assign({}, JSON.parse(localStorage.getItem(VKEY) || '{}')); } catch (e) { V = {}; }
+try { localStorage.setItem(VKEY, JSON.stringify({ n: (V.n || 0) + 1, last: Date.now() })); } catch (e) {}
+function visitLine() {
+  const n = (V.n || 0) + 1;
+  if (n < 3) return null;
+  const days = V.last ? Math.floor((Date.now() - V.last) / 86400000) : null;
+  const gap = days === null ? '' : days === 0 ? '上次是今天' : `距上次 ${days} 天`;
+  const line = `第 ${n} 次回来了${gap ? ' · ' + gap : ''}`;
+  return n >= 10 ? `${line} · 你这家伙盯我盯得比我还紧` : line;
+}
 let tickerPaused = false;
 
 function buildTicker(items) {
@@ -111,6 +126,8 @@ async function startTicker() {
     const items = [];
     const city = sessionStorage.getItem('sw_city');
     if (city) items.push(`欢迎来自 ${city} 的访客 · 账号在哪，我就在哪`);
+    const visit = visitLine();
+    if (visit) items.push(visit);
     items.push(...FALLBACK);
     buildTicker(items);
   }
