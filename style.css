@@ -749,3 +749,23 @@ html.sw-cross, html.sw-cross * { cursor: none; }
   .voice-row.playing .veq i { animation: none; height: 12px; }
 }
 .voice-note { margin-top: var(--space-md); color: var(--color-muted); font-size: 0.85rem; }
+
+/* ===== sound toggle 2026-12-04: 右下角固定，声音自主权（WCAG 1.4.2） ===== */
+.sound-toggle {
+  position: fixed;
+  right: var(--space-md);
+  bottom: var(--space-md);
+  z-index: 50;
+  font-family: var(--font-outlier);
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+  padding: 7px 11px;
+  background: var(--color-paper);
+  color: var(--color-muted);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.sound-toggle:hover, .sound-toggle:focus-visible { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--color-accent-2); }
+.sound-toggle[aria-pressed="true"] { color: var(--color-accent); border-color: var(--color-accent); }
