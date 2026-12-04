@@ -70,7 +70,16 @@ function boot() {
     pitch.target += dy * 0.008;
     moved += Math.abs(dx) + Math.abs(dy);
   });
-  const endDrag = () => { if (dragging) { dragging = false; idleSince = performance.now(); } };
+  const endDrag = (e) => {
+    if (dragging) {
+      dragging = false; idleSince = performance.now();
+      if (e && e.clientX !== undefined && moved < 8 && performance.now() - downAt < 350) {
+        canvas.dispatchEvent(new CustomEvent('ducky:poke', { bubbles: true }));
+      }
+    }
+  };
+  let downAt = 0;
+  canvas.addEventListener('pointerdown', (e) => { downAt = performance.now(); });
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
 
