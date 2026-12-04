@@ -715,3 +715,37 @@ html.sw-cross, html.sw-cross * { cursor: none; }
   background: var(--color-accent);
   box-shadow: 2px 2px 0 var(--color-accent-2);
 }
+
+/* ===== voice section 2026-12-04: 街机点唱机，5 条原声 ===== */
+.voice-list { display: grid; gap: var(--space-sm); }
+.voice-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+}
+.voice-row:hover, .voice-row:focus-visible { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--color-accent-2); }
+.voice-row:active { transform: none; box-shadow: none; }
+.voice-row .vnum { font-family: var(--font-outlier); font-size: 0.72rem; color: var(--color-accent-2); letter-spacing: 0.22em; }
+.voice-row .veq { display: flex; gap: 3px; height: 14px; align-items: end; }
+.voice-row .veq i { width: 3px; height: 4px; background: var(--color-rule); }
+.voice-row.playing .veq i { background: var(--color-accent); animation: eq-jump 0.5s infinite alternate; }
+.voice-row.playing .veq i:nth-child(2) { animation-delay: 0.16s; background: var(--color-accent-2); }
+.voice-row.playing .veq i:nth-child(3) { animation-delay: 0.32s; }
+@keyframes eq-jump { from { height: 3px; } to { height: 14px; } }
+@media (prefers-reduced-motion: reduce) {
+  .voice-row, .voice-row:hover, .voice-row:focus-visible { transition: none; transform: none; }
+  .voice-row.playing .veq i { animation: none; height: 12px; }
+}
+.voice-note { margin-top: var(--space-md); color: var(--color-muted); font-size: 0.85rem; }
