@@ -1,6 +1,6 @@
-/* voice v2 2026-12-04: 三层声音融入
+/* voice v3 2026-12-04: 三层声音融入（曲目单已撤，语音全部走交互触发）
    ① 首触问候（每会话一次）② 戳手办随机台词 ③ UI 8-bit 音效（WebAudio 合成，零素材）
-   + SOUND ON/OFF 开关（localStorage）；VOICE 区曲目单保留互斥播放 */
+   + SOUND ON/OFF 开关（localStorage） */
 (function () {
   var SKEY = 'sw_sound', GKEY = 'sw_greeted';
   var ON = localStorage.getItem(SKEY) !== 'off';
@@ -49,16 +49,6 @@
     blip(ON ? 880 : 220);
   });
 
-  // ---- 语音条曲目单 ----
-  document.querySelectorAll('.voice-row').forEach(function (row) {
-    var src = row.dataset.src;
-    audio(src).addEventListener('ended', function () {
-      row.classList.remove('playing');
-      if (current === audio(src)) { current = null; currentRow = null; }
-    });
-    row.addEventListener('click', function () { play(src, row); });
-  });
-
   // ---- ① 首触问候 ----
   function greet() {
     if (sessionStorage.getItem(GKEY) === '1') return;
@@ -102,7 +92,7 @@
   function blip(freq) { tone(freq || 1200, (freq || 1200) / 3, 0.03, 0.08); } // click：下滑 blip
 
   if (matchMedia('(pointer: fine)').matches) {
-    document.querySelectorAll('.btn, .voice-row, .menu .row').forEach(function (el) {
+    document.querySelectorAll('.btn, .menu .row').forEach(function (el) {
       el.addEventListener('pointerenter', tick);
     });
   }
