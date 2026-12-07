@@ -35,7 +35,9 @@ button,select,input{font-family:inherit}
 #searchbtn:active{background:#1b2440}
 #searchbtn svg{flex:none}
 /* ============ 地图区 ============ */
-#mapwrap{position:absolute; inset:56px 0 0 0; overflow:hidden}
+#mapwrap{position:absolute; inset:56px 0 0 0; overflow:hidden; touch-action:none; overscroll-behavior:none; cursor:grab}
+#mapwrap.dragging{cursor:grabbing}
+#mapwrap:focus-visible{outline:2px solid var(--blue); outline-offset:-2px}
 #starmap{position:absolute; inset:0; width:100%; height:100%}
 #world{position:absolute; inset:0; transform-origin:0 0; will-change:transform}
 /* 星系节点 */
@@ -407,7 +409,7 @@ button,select,input{font-family:inherit}
   </button>
 </header>
 
-<div id="mapwrap">
+<div id="mapwrap" tabindex="0" role="region" aria-label="星轨航图：可拖拽平移，双指捏合缩放，键盘方向键平移">
   <canvas id="starmap"></canvas>
   <div id="world">
     <svg id="routelayer" aria-hidden="true">
@@ -1333,6 +1335,7 @@ function prepareNav(){
 
 function startNavigation(){
   if(gobtn.disabled || !STATE.routes.length) return;
+  resetGesture();
   STATE.navigating = true;
   STATE.tripping = true;
   STATE.arrived = false;
@@ -1384,6 +1387,7 @@ function navTick(dt, now){
 
 function stopTrip(){
   if(!TRIP.active && !STATE.navigating && !STATE.arrived) return;
+  resetGesture();
   TRIP.active = false;
   STATE.navigating = false;
   STATE.tripping = false;
@@ -1499,12 +1503,156 @@ function updateCamera(dt){
   CAM.x += (tx - CAM.x) * k;
   CAM.y += (ty - CAM.y) * k;
   CAM.s += (ts - CAM.s) * k;
-  world.style.transform = "translate3d(" + CAM.x.toFixed(2) + "px," + CAM.y.toFixed(2) + "px,0) scale(" + CAM.s.toFixed(4) + ")";
+  if((STATE.navigating || STATE.arrived) && !gesturing && performance.now() - lastGestureAt > 2500){
+    const r = Math.min(1, dt * 1.6);
+    PAN.x += (0 - PAN.x) * r;
+    PAN.y += (0 - PAN.y) * r;
+    K += (1 - K) * r;
+    if(Math.abs(PAN.x) < .5 && Math.abs(PAN.y) < .5 && Math.abs(K - 1) < .005){
+      PAN.x = 0; PAN.y = 0; K = 1;
+    }
+  }
+  const fs = CAM.s * K;
+  world.style.transform = "translate3d(" + (CAM.x + PAN.x).toFixed(2) + "px," + (CAM.y + PAN.y).toFixed(2) + "px,0) scale(" + fs.toFixed(4) + ")";
 }
+
+/* ================= 手动拖拽 / 捏合缩放 ================= */
+let PAN = {x:0, y:0}, K = 1, lastGestureAt = 0, gesturing = false, dragMoved = false;
+let ptrs = new Map(), panLast = null, pinchBase = null, inertiaRAF = 0, inertiaV = {x:0, y:0}, inertiaT = 0;
+
+function clampPan(){
+  const fs = CAM.s * K;
+  const mx = Math.max(0, (MAPW * fs - MAPW) / 2 + MAPW * 0.4);
+  const my = Math.max(0, (MAPH * fs - MAPH) / 2 + MAPH * 0.4);
+  PAN.x = clamp(PAN.x, -mx, mx);
+  PAN.y = clamp(PAN.y, -my, my);
+}
+function resetGesture(){
+  PAN.x = 0; PAN.y = 0; K = 1;
+  cancelAnimationFrame(inertiaRAF); inertiaRAF = 0;
+  gesturing = false; dragMoved = false;
+  ptrs.clear(); panLast = null; pinchBase = null;
+  mapwrap.classList.remove("dragging");
+}
+function panKeepPoint(mx, my, oldK){
+  const s0 = CAM.s * oldK, s1 = CAM.s * K;
+  const wx = (mx - CAM.x - PAN.x) / s0;
+  const wy = (my - CAM.y - PAN.y) / s0;
+  PAN.x = mx - CAM.x - wx * s1;
+  PAN.y = my - CAM.y - wy * s1;
+  clampPan();
+}
+function inertiaStep(){
+  const now = performance.now(), dt = Math.min(64, now - inertiaT);
+  inertiaT = now;
+  PAN.x += inertiaV.x * dt / 1000;
+  PAN.y += inertiaV.y * dt / 1000;
+  clampPan();
+  const d = Math.pow(0.0035, dt / 1000);
+  inertiaV.x *= d; inertiaV.y *= d;
+  if(Math.hypot(inertiaV.x, inertiaV.y) > 18){
+    inertiaRAF = requestAnimationFrame(inertiaStep);
+  }else{
+    inertiaRAF = 0;
+  }
+}
+mapwrap.addEventListener("pointerdown", e => {
+  if(e.pointerType === "mouse" && e.button !== 0) return;
+  cancelAnimationFrame(inertiaRAF); inertiaRAF = 0;
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  gesturing = true; lastGestureAt = performance.now(); dragMoved = false;
+  mapwrap.classList.add("dragging");
+  if(ptrs.size === 1){
+    panLast = {x: e.clientX, y: e.clientY, t: performance.now()};
+    inertiaV.x = 0; inertiaV.y = 0;
+  }else if(ptrs.size === 2){
+    const p = [...ptrs.values()];
+    pinchBase = {d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1, k: K};
+    panLast = null;
+  }
+});
+window.addEventListener("pointermove", e => {
+  if(!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  lastGestureAt = performance.now();
+  if(ptrs.size === 1 && panLast){
+    const now = performance.now();
+    const dx = e.clientX - panLast.x, dy = e.clientY - panLast.y;
+    const dtm = Math.max(1, now - panLast.t);
+    if(dx || dy){
+      PAN.x += dx; PAN.y += dy; clampPan();
+      if(Math.abs(dx) + Math.abs(dy) > 8) dragMoved = true;
+      inertiaV.x = inertiaV.x * 0.5 + (dx / dtm * 1000) * 0.5;
+      inertiaV.y = inertiaV.y * 0.5 + (dy / dtm * 1000) * 0.5;
+    }
+    panLast = {x: e.clientX, y: e.clientY, t: now};
+  }else if(ptrs.size === 2 && pinchBase){
+    const p = [...ptrs.values()];
+    const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1;
+    const rect = mapwrap.getBoundingClientRect();
+    const mx = (p[0].x + p[1].x) / 2 - rect.left;
+    const my = (p[0].y + p[1].y) / 2 - rect.top;
+    const oldK = K;
+    K = clamp(pinchBase.k * d / pinchBase.d, 0.6, 3);
+    panKeepPoint(mx, my, oldK);
+    if(Math.abs(d - pinchBase.d) > 8) dragMoved = true;
+  }
+});
+function gestureEnd(e){
+  if(!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  lastGestureAt = performance.now();
+  if(ptrs.size === 1){
+    const p = [...ptrs.values()][0];
+    panLast = {x: p.x, y: p.y, t: performance.now()};
+    pinchBase = null;
+    inertiaV.x = 0; inertiaV.y = 0;
+  }else if(ptrs.size === 0){
+    gesturing = false; panLast = null; pinchBase = null;
+    mapwrap.classList.remove("dragging");
+    if(!(STATE.navigating || STATE.arrived) && Math.hypot(inertiaV.x, inertiaV.y) > 120){
+      inertiaT = performance.now();
+      inertiaRAF = requestAnimationFrame(inertiaStep);
+    }
+  }
+}
+window.addEventListener("pointerup", gestureEnd);
+window.addEventListener("pointercancel", gestureEnd);
+mapwrap.addEventListener("wheel", e => {
+  if(e.ctrlKey) return;
+  e.preventDefault();
+  lastGestureAt = performance.now();
+  const rect = mapwrap.getBoundingClientRect();
+  const oldK = K;
+  K = clamp(K * Math.exp(-e.deltaY * 0.0016), 0.6, 3);
+  panKeepPoint(e.clientX - rect.left, e.clientY - rect.top, oldK);
+}, {passive: false});
+mapwrap.addEventListener("keydown", e => {
+  const step = 56;
+  let hit = true;
+  if(e.key === "ArrowLeft") PAN.x -= step;
+  else if(e.key === "ArrowRight") PAN.x += step;
+  else if(e.key === "ArrowUp") PAN.y -= step;
+  else if(e.key === "ArrowDown") PAN.y += step;
+  else hit = false;
+  if(hit){
+    e.preventDefault();
+    lastGestureAt = performance.now();
+    clampPan();
+  }
+});
+mapwrap.addEventListener("click", e => {
+  if(dragMoved){
+    e.stopPropagation();
+    e.preventDefault();
+    dragMoved = false;
+  }
+}, true);
 
 /* ================= 布局 / 重绘 ================= */
 function layoutWorld(){
   measureMap();
+  clampPan();
   renderRoutePaths(false);
   if(TRIP.active || STATE.arrived){
     const r = TRIP.route;
@@ -1565,6 +1713,7 @@ gobtn.onclick = startNavigation;
 document.getElementById("stopBtn").onclick = stopTrip;
 document.getElementById("againBtn").onclick = () => {
   const prevTo = STATE.to;
+  resetGesture();
   STATE.navigating = false;
   STATE.arrived = false;
   STATE.tripping = false;
