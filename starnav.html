@@ -342,6 +342,46 @@ button,select,input{font-family:inherit}
   .vtab{min-height:44px}
   #gobtn{height:42px}
 }
+/* ===== v2.3 高德式方案卡 + 车费 + 移动端适配 ===== */
+@supports (height:100dvh){ html,body{height:100dvh} }
+#panel{max-height:56vh}
+@supports (height:100dvh){ #panel{max-height:56dvh} }
+#sheetbox{max-height:72vh}
+@supports (height:100dvh){ #sheetbox{max-height:72dvh} }
+.routeopt{
+  flex:1 0 112px; display:flex; flex-direction:column; gap:3px;
+  min-height:96px; padding:9px 10px 8px;
+}
+.rotime{font-size:17px; font-weight:800; line-height:1.15; color:var(--ink)}
+.rotime small{font-size:9.5px; font-weight:600; margin-left:2px}
+.rorow{display:flex; align-items:center; gap:5px; min-width:0}
+.rorow .rotag{flex:none}
+.rorow .roname{font-size:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.rofare{
+  margin-top:auto; padding-top:4px; border-top:1px dashed rgba(255,255,255,.09);
+  font-size:10px; color:var(--ink2);
+}
+.rofare b{font-size:13.5px; color:var(--gold); font-variant-numeric:tabular-nums; margin-right:1px}
+#riskbar{
+  margin:0 0 6px; padding:7px 11px; border-radius:9px; font-size:11px; line-height:1.4;
+  background:rgba(74,108,247,.10); border:1px solid rgba(74,108,247,.25); color:#9db4ff;
+}
+#riskbar.warn{background:rgba(255,86,86,.12); border-color:rgba(255,86,86,.30); color:#ffb0b0}
+#riskbar.scenic{background:rgba(245,199,106,.10); border-color:rgba(245,199,106,.30); color:var(--gold)}
+#gobtn{letter-spacing:1px; font-size:15.5px}
+@media (max-width:640px){
+  #panel{max-height:60vh}
+  @supports (height:100dvh){ #panel{max-height:60dvh} }
+  .routeopt{flex-basis:104px; min-height:92px}
+  .node .nname{font-size:9.5px; max-width:110px}
+  #vehicletabs{gap:6px}
+  .vtab{padding:7px 8px}
+  #turncard{left:8px; right:8px}
+}
+@media (max-height:640px){
+  #panel{max-height:64vh}
+  @supports (height:100dvh){ #panel{max-height:64dvh} }
+}
 @media (min-width:640px){
   #panel{max-width:420px; left:50%; right:auto; width:420px; transform:translateX(-50%)}
   #panel.hidden{transform:translate(-50%,110%)}
@@ -403,6 +443,8 @@ button,select,input{font-family:inherit}
       </div>
     </div>
 
+    <div id="riskbar" role="note" hidden></div>
+
     <div id="routes" aria-label="备选航线"></div>
 
     <p class="disclaimer">距离与航速为设定演绎 · 星图编号与航程为设定演绎，星系名称取自游戏内公开设定。线路实际以星穹列车时刻表为准。</p>
@@ -442,6 +484,7 @@ button,select,input{font-family:inherit}
         <div><span>航行用时</span><b id="settleTime">00:00</b></div>
         <div><span>随机事件</span><b id="settleEvents">0</b></div>
         <div><span>航程</span><b id="settleDist">0</b></div>
+        <div><span>车费</span><b id="settleFare">0</b></div>
       </div>
       <button id="againBtn">再规划一段</button>
     </div>
@@ -510,10 +553,16 @@ STATIONS.forEach(s => { STATION_BY_ID[s.id] = s; });
 
 /* 载具航速：星穹列车沿星轨跃迁，设定内为跨星系最快；星槎轻巧但只宜短程摆渡 */
 const VEHICLES = [
-  {id:"train",   name:"星穹列车", eta:"星轨跃迁", spd:3.2, icon:"M3 17h18M6 17V9a3 3 0 013-3h6a3 3 0 013 3v8M8 21h2m4 0h2"},
-  {id:"starboat",name:"仙舟星槎", eta:"轻快·短程摆渡", spd:1.2, icon:"M4 15c4 3 12 3 16 0M12 15V5l4 6h-8z"},
-  {id:"warp",    name:"跃迁快线", eta:"曲率巡航", spd:2.0, icon:"M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"}
+  {id:"train",   name:"星穹列车", eta:"星轨跃迁", spd:3.2, base:1200, rate:14, icon:"M3 17h18M6 17V9a3 3 0 013-3h6a3 3 0 013 3v8M8 21h2m4 0h2"},
+  {id:"starboat",name:"仙舟星槎", eta:"轻快·短程摆渡", spd:1.2, base:300, rate:6, icon:"M4 15c4 3 12 3 16 0M12 15V5l4 6h-8z"},
+  {id:"warp",    name:"跃迁快线", eta:"曲率巡航", spd:2.0, base:600, rate:9, icon:"M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"}
 ];
+/* 车费：起步价 + 每光年费率（信用点，设定演绎） */
+function routeFare(route, veh){
+  if(!route) return 0;
+  return Math.round(veh.base + veh.rate * route.distance);
+}
+function fmtCredits(n){ return n.toLocaleString("en-US"); }
 
 /* 星域航路：risk 乱流风险，scenic 观景权重（0~1，设定演绎） */
 const EDGE_DEFS = [
@@ -811,6 +860,22 @@ function updateRouteTimes(){
   const veh = VEHICLES.find(v => v.id === STATE.vehicle);
   STATE.routes.forEach(r => { r.time = routeTime(r, veh); });
 }
+/* 高德式风险提示条 + 车费联动 */
+function updateRiskbar(){
+  const bar = document.getElementById("riskbar");
+  const r = STATE.routes[STATE.selected];
+  if(!r){ bar.hidden = true; return; }
+  bar.hidden = false;
+  if(r.risk > 0.15){ bar.className = "warn"; bar.textContent = "⚠ 前方航道乱流较多 · 请系好安全带，注意颠簸"; }
+  else if(r.scenic > 0.5){ bar.className = "scenic"; bar.textContent = "✦ 观景航线 · 沿途星海景观，慢一点也值得"; }
+  else { bar.className = ""; bar.textContent = "航道状态良好 · 放心出发"; }
+}
+function updateFareUI(){
+  if(!STATE.routes.length) return;
+  const veh = VEHICLES.find(v => v.id === STATE.vehicle);
+  const r = STATE.routes[STATE.selected];
+  if(r) gobtn.textContent = "开始导航 · 约 " + fmtCredits(routeFare(r, veh)) + " 信用点";
+}
 
 /* ================= 路线绘制 ================= */
 function routeD(route){
@@ -958,17 +1023,21 @@ function renderRoutes(){
     markSelected();
     return;
   }
+  const veh = VEHICLES.find(v => v.id === STATE.vehicle);
   routesEl.innerHTML = STATE.routes.map((r, i) => {
     return '<button class="routeopt' + (i === STATE.selected ? ' on' : '') + '" data-i="' + i + '" style="--rc:' + r.color + '" aria-label="选择' + r.tag + '航线' + r.name + '">'
-      + '<div class="rotop"><span class="rotag">' + r.tag + '</span><span class="rotime">' + r.time.toFixed(1) + '<small>标准时</small></span></div>'
-      + '<div class="roname">' + r.name + '</div>'
+      + '<div class="rotime">' + r.time.toFixed(1) + '<small>标准时</small></div>'
       + '<div class="rometa">' + r.distance + ' 光年 · ' + (r.nodes.length - 1) + ' 航段</div>'
+      + '<div class="rorow"><span class="rotag">' + r.tag + '</span><span class="roname">' + r.name + '</span></div>'
+      + '<div class="rofare"><b>' + fmtCredits(routeFare(r, veh)) + '</b> 信用点</div>'
       + '</button>';
   }).join("");
   routesEl.querySelectorAll(".routeopt").forEach(b => {
     b.onclick = () => selectRoute(parseInt(b.dataset.i, 10));
   });
   markSelected();
+  updateRiskbar();
+  updateFareUI();
 }
 
 function renderVehicles(){
@@ -1019,6 +1088,8 @@ function refreshPlan(){
   renderVehicles();
   gobtn.disabled = STATE.routes.length === 0;
   gobtn.textContent = STATE.routes.length ? "开始导航" : "无可用航线";
+  updateRiskbar();
+  updateFareUI();
   updateShipIdle();
 }
 
@@ -1361,10 +1432,11 @@ function arrive(){
   document.getElementById("settleTime").textContent = fmtClock(TRIP.elapsed);
   document.getElementById("settleEvents").textContent = String(TRIP.eventCount);
   document.getElementById("settleDist").textContent = r.distance + " 光年";
-  document.getElementById("arriveSub").textContent =
-    "全程 " + r.distance + " 光年 · 演绎用时 " + r.time.toFixed(1) + " 标准时 · 航道事件 " + TRIP.eventCount + " 次";
   arrivecard.classList.add("show");
   const veh = VEHICLES.find(v => v.id === STATE.vehicle);
+  document.getElementById("settleFare").textContent = fmtCredits(routeFare(r, veh)) + " 点";
+  document.getElementById("arriveSub").textContent =
+    "全程 " + r.distance + " 光年 · 演绎用时 " + r.time.toFixed(1) + " 标准时 · 车费 " + fmtCredits(routeFare(r, veh)) + " 信用点 · 航道事件 " + TRIP.eventCount + " 次";
   document.getElementById("tripLabel").textContent = "已抵达 · " + veh.name;
   document.getElementById("navInstr").textContent = "已抵达目的地";
   document.getElementById("navSub").textContent = "本次航行顺利结束 · 感谢乘坐银轨导航";
