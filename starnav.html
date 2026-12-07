@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
 <title>银轨导航 · 星穹航线</title>
 <style>
 :root{
@@ -104,7 +105,15 @@ button,select,input{font-family:inherit}
 #panel.hidden{transform:translateY(110%)}
 #panel.navmode{max-height:52vh; overflow:hidden}
 #panel.arrivedmode{max-height:56vh; overflow-y:auto}
-.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 8px}
+.grab{
+  width:44px; height:18px; margin:0 auto 2px; cursor:pointer; touch-action:none;
+  position:relative;
+}
+.grab::before{
+  content:""; position:absolute; left:50%; top:50%;
+  transform:translate(-50%,-50%);
+  width:36px; height:4px; border-radius:2px; background:var(--line);
+}
 /* 起终点 */
 .odrow{display:flex; flex-direction:column; gap:6px; margin-bottom:8px}
 .odfield{
@@ -428,6 +437,18 @@ body.navon #topnotice{opacity:0; transform:translateY(-10px); pointer-events:non
 body.navon #mapwrap{inset:0 0 0 0}
 #topbar{transition:transform .35s var(--ease), opacity .3s var(--ease)}
 body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
+/* v2.4.1 折叠 + 按钮让位 */
+#planview{padding-bottom:58px}
+#minibar{
+  display:none; width:100%; align-items:center; gap:9px;
+  height:44px; margin-bottom:4px; padding:0 4px;
+  background:none; border:0; color:var(--ink); cursor:pointer; text-align:left;
+}
+#minibar svg{flex:none}
+#panel.collapsed #minibar{display:flex}
+#panel.collapsed .grab, #panel.collapsed #planview, #panel.collapsed #tripview{display:none}
+#panel.collapsed{max-height:64px; overflow:hidden}
+#mbText{flex:1; min-width:0; font-size:13px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -471,6 +492,10 @@ body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
 </div>
 
 <section id="panel" class="hidden">
+  <button id="minibar" aria-label="展开导航面板">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5c76a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l6-6 6 6"/></svg>
+    <span id="mbText">银轨导航 · 点按展开</span>
+  </button>
   <div class="grab"></div>
 
   <!-- 规划视图 -->
@@ -1415,6 +1440,7 @@ function startNavigation(){
   if(gobtn.disabled || !STATE.routes.length) return;
   resetGesture();
   setNavChrome(true);
+  setPanelCollapsed(false);
   STATE.navigating = true;
   STATE.tripping = true;
   STATE.arrived = false;
@@ -1798,6 +1824,45 @@ document.getElementById("swapbtn").onclick = () => {
   toSel.value = STATE.to;
   refreshPlan();
 };
+const miniBtn = document.getElementById("minibar");
+const mbText = document.getElementById("mbText");
+function mbSnapshot(){
+  const f = STATION_BY_ID[STATE.from], t = STATION_BY_ID[STATE.to];
+  if(STATE.arrived){
+    mbText.textContent = "已抵达 " + (t ? t.short : "") + " · 点按展开";
+  }else if(STATE.navigating){
+    const r = TRIP.route;
+    mbText.textContent = "航行中 · " + (r ? r.name : "星轨巡航") + " · 点按展开";
+  }else{
+    const r = STATE.routes[STATE.selected];
+    mbText.textContent = (r && f && t)
+      ? f.short + " → " + t.short + " · " + r.time.toFixed(1) + " 标准时 · " + fmtCredits(routeFare(r, VEHICLES.find(v => v.id === STATE.vehicle))) + " 信用点"
+      : "银轨导航 · 点按展开";
+  }
+}
+function setPanelCollapsed(on){
+  panel.classList.toggle("collapsed", !!on);
+  if(on) mbSnapshot();
+}
+let mbPtr = null;
+function mbDown(e){
+  if(e.pointerType === "mouse" && e.button !== 0) return;
+  mbPtr = {y: e.clientY, moved: 0, collapsed: panel.classList.contains("collapsed")};
+}
+miniBtn.addEventListener("pointerdown", mbDown);
+panel.querySelector(".grab").addEventListener("pointerdown", mbDown);
+window.addEventListener("pointermove", e => {
+  if(!mbPtr) return;
+  const dy = e.clientY - mbPtr.y;
+  mbPtr.moved = Math.max(mbPtr.moved, Math.abs(dy));
+  if(!mbPtr.collapsed && dy > 44){ setPanelCollapsed(true); mbPtr = null; }
+  else if(mbPtr.collapsed && dy < -44){ setPanelCollapsed(false); mbPtr = null; }
+});
+window.addEventListener("pointerup", () => {
+  if(!mbPtr) return;
+  if(mbPtr.moved < 8) setPanelCollapsed(!mbPtr.collapsed);
+  mbPtr = null;
+});
 gobtn.onclick = startNavigation;
 document.getElementById("stopBtn").onclick = stopTrip;
 document.getElementById("againBtn").onclick = () => {
