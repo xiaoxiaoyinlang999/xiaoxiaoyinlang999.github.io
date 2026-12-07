@@ -452,9 +452,24 @@ body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
 /* v2.4.2 底栏分层：内容区滚动 + 按钮独立 Dock，互不遮挡 */
 #panel{display:flex; flex-direction:column; overflow:hidden}
 #panelbody{flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch}
-#gobtn{position:static; flex:none; margin-top:7px; box-shadow:0 4px 14px rgba(74,108,247,.30)}
-#panel.navmode #gobtn, #panel.arrivedmode #gobtn, #panel.collapsed #gobtn{display:none}
+#gobtn{position:static; flex:1 1 auto; min-width:0; padding:0 10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 4px 14px rgba(74,108,247,.30)}
+#dockbar{flex:none; display:flex; align-items:center; gap:4px; margin-top:7px}
+.dockbtn{
+  flex:none; width:54px; min-height:46px; border:0; background:none; border-radius:10px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  color:var(--ink2); font-size:9.5px; cursor:pointer; transition:background .2s;
+}
+.dockbtn:active{background:rgba(255,255,255,.06); color:var(--ink)}
+.dockbtn span{letter-spacing:1px}
+#panel.navmode #dockbar, #panel.arrivedmode #dockbar, #panel.collapsed #dockbar{display:none}
 #planview{padding-bottom:6px}
+/* v2.4.3 高德式顶卡：OD 选择+交通方式上浮，底卡只留方案与出发 */
+#topcluster{position:fixed; left:8px; right:8px; top:64px; z-index:29; display:flex; flex-direction:column; gap:6px; transition:opacity .3s var(--ease), transform .3s var(--ease)}
+body.navon #topcluster{opacity:0; transform:translateY(-10px); pointer-events:none}
+#topodcard{background:rgba(13,18,36,.92); border:1px solid var(--line); border-radius:14px; padding:10px 12px 8px; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#topodcard .odrow{margin-bottom:6px}
+#topodcard #vehicletabs{margin-bottom:0}
+#topnotice{position:static}
 </style>
 </head>
 <body>
@@ -472,9 +487,34 @@ body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
   </button>
 </header>
 
-<div id="topnotice" role="note">
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f5c76a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 16.8v.4"/></svg>
-  <span>跃迁提示：排排坐，莫站立，瓦普跳跃要小心。 —— 帕姆</span>
+<div id="topcluster">
+  <div id="topnotice" role="note">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f5c76a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 16.8v.4"/></svg>
+    <span>跃迁提示：排排坐，莫站立，瓦普跳跃要小心。 —— 帕姆</span>
+  </div>
+  <div id="topodcard">
+    <div class="odrow">
+      <div class="odrail">
+        <div class="raildots" aria-hidden="true">
+          <span class="dot go"></span>
+          <span class="railline"></span>
+          <span class="dot to"></span>
+        </div>
+        <div class="odfields">
+          <div class="odfield">
+            <span class="tag go">起</span>
+            <select id="fromSel" aria-label="出发站"></select>
+          </div>
+          <div class="odfield">
+            <span class="tag">终</span>
+            <select id="toSel" aria-label="到达站"></select>
+          </div>
+        </div>
+        <button id="swapbtn" aria-label="交换出发站与到达站">⇅</button>
+      </div>
+    </div>
+    <div id="vehicletabs" role="tablist" aria-label="乘坐方式"></div>
+  </div>
 </div>
 
 <div id="mapwrap" tabindex="0" role="region" aria-label="星轨航图：可拖拽平移，双指捏合缩放，键盘方向键平移">
@@ -507,27 +547,6 @@ body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
   <div id="panelbody">
   <!-- 规划视图 -->
   <div id="planview">
-    <div class="odrow">
-      <div class="odrail">
-        <div class="raildots" aria-hidden="true">
-          <span class="dot go"></span>
-          <span class="railline"></span>
-          <span class="dot to"></span>
-        </div>
-        <div class="odfields">
-          <div class="odfield">
-            <span class="tag go">起</span>
-            <select id="fromSel" aria-label="出发站"></select>
-          </div>
-          <div class="odfield">
-            <span class="tag">终</span>
-            <select id="toSel" aria-label="到达站"></select>
-          </div>
-        </div>
-        <button id="swapbtn" aria-label="交换出发站与到达站">⇅</button>
-      </div>
-    </div>
-
     <div id="odsummary" hidden>
       <b id="odsTime">0.0</b><small>标准时</small>
       <span id="odsDist">0 光年</span>
@@ -539,8 +558,6 @@ body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
     <div id="routes" aria-label="备选航线"></div>
 
     <p class="disclaimer">距离与航速为设定演绎 · 星图编号与航程为设定演绎，星系名称取自游戏内公开设定。线路实际以星穹列车时刻表为准。</p>
-
-    <div id="vehicletabs" role="tablist" aria-label="乘坐方式"></div>
   </div>
 
   <!-- 导航视图 -->
@@ -581,7 +598,17 @@ body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
   </div>
   </div>
 
-  <button id="gobtn" disabled>选择目的地</button>
+  <div id="dockbar">
+    <button class="dockbtn" id="dockVoice" aria-label="语音播报当前路线">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#f5c76a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7"/></svg>
+      <span>播报</span>
+    </button>
+    <button class="dockbtn" id="dockStations" aria-label="打开站点列表">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#f5c76a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
+      <span>站点</span>
+    </button>
+    <button id="gobtn" disabled>选择目的地</button>
+  </div>
 </section>
 
 <!-- 语音播报条 -->
@@ -1872,6 +1899,22 @@ window.addEventListener("pointerup", () => {
   if(mbPtr.moved < 8) setPanelCollapsed(!mbPtr.collapsed);
   mbPtr = null;
 });
+document.getElementById("dockVoice").onclick = () => {
+  if(STATE.navigating || STATE.arrived){
+    speak("航行播报进行中", "航道事件与转向提示会自动播报");
+    return;
+  }
+  const r = STATE.routes[STATE.selected];
+  if(!r){
+    speak("先选好出发站和目的地", "选完我来报航线");
+    return;
+  }
+  const veh = VEHICLES.find(v => v.id === STATE.vehicle);
+  const t = STATION_BY_ID[STATE.to];
+  speak("航线已锁定：" + r.name + "，用时 " + r.time.toFixed(1) + " 标准时，航程 " + r.distance + " 光年",
+        (t ? "终点 " + t.short + " · " : "") + "车费约 " + fmtCredits(routeFare(r, veh)) + " 信用点");
+};
+document.getElementById("dockStations").onclick = document.getElementById("searchbtn").onclick;
 gobtn.onclick = startNavigation;
 document.getElementById("stopBtn").onclick = stopTrip;
 document.getElementById("againBtn").onclick = () => {
