@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="v2.4.8">
+<meta name="app-version" content="v2.4.9">
 <meta name="theme-color" content="#0a0e1a">
 <title>银轨导航 · 星穹航线</title>
 <style>
@@ -37,11 +37,15 @@ button,select,input{font-family:inherit}
 #searchbtn:active{background:#1b2440}
 #searchbtn svg{flex:none}
 /* ============ 地图区 ============ */
-#mapwrap{position:absolute; inset:0; overflow:hidden; touch-action:none; overscroll-behavior:none; cursor:grab}
+#mapwrap{position:absolute; inset:0; overflow:hidden; touch-action:none; overscroll-behavior:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none}
 #mapwrap.dragging{cursor:grabbing}
 #mapwrap:focus-visible{outline:2px solid var(--blue); outline-offset:-2px}
 #starmap{position:absolute; inset:0; width:100%; height:100%}
 #world{position:absolute; inset:0; transform-origin:0 0; will-change:transform}
+#mapbtns{position:absolute; right:12px; z-index:46; display:flex; flex-direction:column; gap:10px}
+#mapbtns button{width:44px; height:44px; border-radius:22px; border:1px solid rgba(255,255,255,.14); background:rgba(12,18,34,.8); backdrop-filter:blur(6px); box-shadow:0 4px 14px rgba(0,0,0,.38); display:flex; align-items:center; justify-content:center; padding:0; touch-action:none; -webkit-tap-highlight-color:transparent; cursor:pointer}
+#mapbtns button:active{transform:scale(.92)}
+#mapbtns svg{width:21px; height:21px; pointer-events:none}
 /* 星系节点 */
 .node{
   position:absolute; z-index:10; transform:translate(-50%,-50%);
@@ -524,6 +528,14 @@ body.navon #topcluster{opacity:0; transform:translateY(-10px); pointer-events:no
     </svg>
     <!-- 节点由 JS 生成 -->
   </div>
+  <div id="mapbtns" aria-hidden="false">
+    <button id="btnRefit" aria-label="重新对准航线" title="重新对准航线">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f5c76a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+    </button>
+    <button id="btnLoc" aria-label="定位当前位置" title="定位当前位置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f5c76a" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.6"/><circle cx="12" cy="12" r="2.6" fill="#f5c76a" stroke="none"/><path d="M12 2.6v3.4M12 18v3.4M2.6 12H6M18 12h3.4"/></svg>
+    </button>
+  </div>
 </div>
 
 <section id="panel" class="hidden">
@@ -592,7 +604,7 @@ body.navon #topcluster{opacity:0; transform:translateY(-10px); pointer-events:no
   </div>
 </section>
 
-<div id="brandmark" title="v2.4.8" aria-hidden="true">
+<div id="brandmark" title="v2.4.9" aria-hidden="true">
   <svg width="14" height="14" viewBox="0 0 32 32">
     <circle cx="16" cy="16" r="13" fill="none" stroke="#f5c76a" stroke-width="2.5"/>
     <path d="M6 20 Q16 8 26 14" fill="none" stroke="#4a6cf7" stroke-width="3" stroke-linecap="round"/>
@@ -642,20 +654,20 @@ body.navon #topcluster{opacity:0; transform:translateY(-10px); pointer-events:no
 /* ================= 数据层 ================= */
 /* 星系名称取自游戏内公开设定；坐标/距离/航速为界面演绎，页面已标注 */
 const STATIONS = [
-  {id:"herta",     name:"空间站「黑塔」",          short:"黑塔空间站",      sub:"主控舱段",       x:15, y:8,  hub:true},
-  {id:"herta_hall",name:"空间站「站厅」",          short:"空间站站厅",      sub:"星轨换乘层",     x:30, y:18, hub:false},
-  {id:"jarilo",    name:"雅利洛-VI",               short:"雅利洛-VI",       sub:"贝洛伯格",       x:14, y:30, hub:true},
-  {id:"snow",      name:"贝洛伯格·大矿区",         short:"贝洛伯格大矿区",  sub:"雅利洛-VI 旧城区",x:26, y:34, hub:false},
-  {id:"luofu",     name:"仙舟「罗浮」·流云渡",      short:"流云渡",          sub:"星槎渡口",       x:44, y:7,  hub:true},
-  {id:"yaoqing",   name:"仙舟「曜青」",            short:"曜青",            sub:"飞霄将军旗舰",   x:50, y:3,  hub:true},
-  {id:"zhumin",    name:"仙舟「朱明」",            short:"朱明",            sub:"工巧之最·光明天", x:56, y:5,  hub:true},
-  {id:"yuque",     name:"仙舟「玉阙」",            short:"玉阙",            sub:"联盟监察哨舟",   x:58, y:13, hub:true},
-  {id:"luofu_hall",name:"仙舟「罗浮」·星槎海",      short:"星槎海",          sub:"罗浮中枢",       x:52, y:12, hub:false},
-  {id:"penacony",  name:"匹诺康尼「黄金的时刻」",    short:"黄金的时刻",      sub:"盛会之星",       x:76, y:9,  hub:true},
-  {id:"dream",     name:"匹诺康尼「筑梦边境」",      short:"筑梦边境",        sub:"梦境浅层",       x:81, y:26, hub:false},
-  {id:"starcity",  name:"千星城",                  short:"千星城",          sub:"星际和平娱乐之城", x:79, y:36, hub:true},
-  {id:"erpark",    name:"二相乐园",                short:"二相乐园",        sub:"失魂星域·哈托彼亚", x:70, y:42, hub:true},
-  {id:"amphoreus", name:"翁法罗斯「晨昏之眼」",      short:"晨昏之眼",        sub:"泰坦回廊",       x:84, y:48, hub:true},
+  {id:"herta",     name:"空间站「黑塔」",          short:"黑塔空间站",      sub:"主控舱段",       x:10, y:6,  hub:true},
+  {id:"herta_hall",name:"空间站「站厅」",          short:"空间站站厅",      sub:"星轨换乘层",     x:24, y:16, hub:false},
+  {id:"jarilo",    name:"雅利洛-VI",               short:"雅利洛-VI",       sub:"贝洛伯格",       x:8,  y:26, hub:true},
+  {id:"snow",      name:"贝洛伯格·大矿区",         short:"贝洛伯格大矿区",  sub:"雅利洛-VI 旧城区",x:22, y:34, hub:false},
+  {id:"yaoqing",   name:"仙舟「曜青」",            short:"曜青",            sub:"飞霄将军旗舰",   x:34, y:4,  hub:true},
+  {id:"luofu",     name:"仙舟「罗浮」·流云渡",      short:"流云渡",          sub:"星槎渡口",       x:42, y:10, hub:true},
+  {id:"zhumin",    name:"仙舟「朱明」",            short:"朱明",            sub:"工巧之最·光明天", x:54, y:5,  hub:true},
+  {id:"yuque",     name:"仙舟「玉阙」",            short:"玉阙",            sub:"联盟监察哨舟",   x:62, y:14, hub:true},
+  {id:"luofu_hall",name:"仙舟「罗浮」·星槎海",      short:"星槎海",          sub:"罗浮中枢",       x:52, y:18, hub:false},
+  {id:"penacony",  name:"匹诺康尼「黄金的时刻」",    short:"黄金的时刻",      sub:"盛会之星",       x:78, y:8,  hub:true},
+  {id:"dream",     name:"匹诺康尼「筑梦边境」",      short:"筑梦边境",        sub:"梦境浅层",       x:86, y:20, hub:false},
+  {id:"starcity",  name:"千星城",                  short:"千星城",          sub:"星际和平娱乐之城", x:74, y:30, hub:true},
+  {id:"erpark",    name:"二相乐园",                short:"二相乐园",        sub:"失魂星域·哈托彼亚", x:62, y:40, hub:true},
+  {id:"amphoreus", name:"翁法罗斯「晨昏之眼」",      short:"晨昏之眼",        sub:"泰坦回廊",       x:84, y:44, hub:true},
   {id:"amph_gate", name:"翁法罗斯「神悟树庭」",      short:"神悟树庭",        sub:"黄金裔圣所",     x:72, y:52, hub:false}
 ];
 const STATION_BY_ID = {};
@@ -777,6 +789,8 @@ function nodePx(st){
 /* v2.4.7 高德式选路后自动对准整条航线（fit bounds，可被手势打断） */
 function fitRouteToView(route){
   if(!route || MAPW <= 0 || MAPH <= 0 || STATE.navigating || STATE.arrived){ return; }
+  PAN.x = 0; PAN.y = 0; K = 1;
+  cancelAnimationFrame(inertiaRAF); inertiaRAF = 0;
   const pts = route.nodes.map(id => nodePx(STATION_BY_ID[id]));
   if(pts.length < 2){ FIT = null; return; }
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -1165,12 +1179,43 @@ function renderRoutes(){
 function setNavChrome(on){
   document.body.classList.toggle("navon", !!on);
   placeBrandmark();
+  posMapBtns();
   setTimeout(placeBrandmark, 460);
+  setTimeout(posMapBtns, 470);
   clearTimeout(setNavChrome._t);
   setNavChrome._t = setTimeout(() => {
     buildStars();
     layoutWorld();
+    posMapBtns();
   }, 420);
+}
+
+/* v2.4.9 右下角浮钮：重对准 / 定位（高德式） */
+function posMapBtns(){
+  const el = document.getElementById("mapbtns");
+  if(!el) return;
+  const pc = panel.getBoundingClientRect();
+  el.style.top = Math.max(120, pc.top - el.offsetHeight - 12) + "px";
+}
+function bindMapBtns(){
+  const refit = document.getElementById("btnRefit");
+  const loc = document.getElementById("btnLoc");
+  [refit, loc].forEach(b => b.addEventListener("pointerdown", e => e.stopPropagation()));
+  function refitNow(){
+    lastGestureAt = performance.now();
+    if(STATE.routes[STATE.selected]){ fitRouteToView(STATE.routes[STATE.selected]); }
+    else { PAN.x = 0; PAN.y = 0; K = 1; cancelAnimationFrame(inertiaRAF); inertiaRAF = 0; }
+  }
+  refit.addEventListener("click", refitNow);
+  loc.addEventListener("click", () => {
+    lastGestureAt = performance.now();
+    if(STATE.navigating || STATE.arrived){
+      PAN.x = 0; PAN.y = 0; K = 1;
+      cancelAnimationFrame(inertiaRAF); inertiaRAF = 0;
+    }else{
+      refitNow();
+    }
+  });
 }
 
 function renderVehicles(){
@@ -1224,6 +1269,7 @@ function refreshPlan(){
   updateFareUI();
   updateShipIdle();
   fitRouteToView(STATE.routes[0]);
+  posMapBtns();
 }
 
 function selectRoute(i){
@@ -1977,7 +2023,7 @@ let resizeTimer = null;
 addEventListener("resize", () => {
   buildStars();
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(layoutWorld, 120);
+  resizeTimer = setTimeout(() => { layoutWorld(); posMapBtns(); }, 120);
   setTimeout(placeBrandmark, 130);
 });
 
@@ -2001,6 +2047,8 @@ function boot(){
   layoutWorld();
   requestAnimationFrame(() => panel.classList.remove("hidden"));
   requestAnimationFrame(masterLoop);
+  bindMapBtns();
+  posMapBtns();
   setTimeout(placeBrandmark, 60);
   setTimeout(placeBrandmark, 420);
 }
