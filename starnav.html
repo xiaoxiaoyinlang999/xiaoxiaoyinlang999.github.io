@@ -392,6 +392,42 @@ button,select,input{font-family:inherit}
   #turncard{max-width:396px; left:50%; right:auto; width:396px; transform:translate(-50%,10px)}
   #turncard.show{transform:translate(-50%,0)}
 }
+/* ===== v2.4 高德对标：顶部提示条 / 双点连线 / 时长大字 / 导航态全屏 ===== */
+#topnotice{
+  position:fixed; left:8px; right:8px; top:64px; z-index:30;
+  display:flex; align-items:center; gap:8px;
+  background:linear-gradient(90deg, rgba(245,199,106,.16), rgba(245,199,106,.05));
+  border:1px solid rgba(245,199,106,.35); border-radius:12px;
+  padding:8px 12px; font-size:11px; line-height:1.4; color:var(--gold);
+  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  transition:opacity .3s var(--ease), transform .3s var(--ease);
+}
+#topnotice svg{flex:none}
+body.navon #topnotice{opacity:0; transform:translateY(-10px); pointer-events:none}
+.odrail{display:flex; align-items:stretch; gap:10px}
+.raildots{display:flex; flex-direction:column; align-items:center; width:12px; padding:16px 0 18px; flex:none}
+.raildots .dot{width:9px; height:9px; border-radius:50%; flex:none}
+.raildots .dot.go{background:var(--gold); box-shadow:0 0 7px rgba(245,199,106,.85)}
+.raildots .dot.to{width:9px; height:9px; background:transparent; border:2.5px solid var(--blue2); box-shadow:0 0 6px rgba(74,108,247,.5)}
+.raildots .railline{flex:1; width:0; border-left:2px dashed rgba(122,134,168,.45); margin:4px 0}
+.odfields{flex:1; display:flex; flex-direction:column; gap:6px; min-width:0}
+#swapbtn{
+  align-self:center; width:38px; height:38px; flex:none; border-radius:50%;
+  border:1px solid var(--line); background:var(--card); color:var(--ink2);
+  font-size:16px; line-height:1; cursor:pointer;
+  transition:transform .25s var(--ease), color .2s, border-color .2s;
+}
+#swapbtn:active{transform:rotate(180deg); color:var(--gold); border-color:rgba(245,199,106,.4)}
+#odsummary{display:flex; align-items:baseline; gap:7px; margin:0 0 8px; min-height:26px}
+#odsummary[hidden]{display:none}
+#odsTime{font-size:24px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; letter-spacing:.3px}
+#odsummary small{font-size:10px; color:var(--ink2); margin-right:6px}
+#odsDist{font-size:12.5px; font-weight:600; color:var(--ink2)}
+#odsMeta{margin-left:auto; font-size:10.5px; color:#5d688a}
+#mapwrap{transition:inset .35s var(--ease)}
+body.navon #mapwrap{inset:0 0 0 0}
+#topbar{transition:transform .35s var(--ease), opacity .3s var(--ease)}
+body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
 </style>
 </head>
 <body>
@@ -408,6 +444,11 @@ button,select,input{font-family:inherit}
     站点列表
   </button>
 </header>
+
+<div id="topnotice" role="note">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f5c76a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 16.8v.4"/></svg>
+  <span>跃迁提示：排排坐，莫站立，瓦普跳跃要小心。 —— 帕姆</span>
+</div>
 
 <div id="mapwrap" tabindex="0" role="region" aria-label="星轨航图：可拖拽平移，双指捏合缩放，键盘方向键平移">
   <canvas id="starmap"></canvas>
@@ -435,14 +476,30 @@ button,select,input{font-family:inherit}
   <!-- 规划视图 -->
   <div id="planview">
     <div class="odrow">
-      <div class="odfield">
-        <span class="tag go">起</span>
-        <select id="fromSel" aria-label="出发站"></select>
+      <div class="odrail">
+        <div class="raildots" aria-hidden="true">
+          <span class="dot go"></span>
+          <span class="railline"></span>
+          <span class="dot to"></span>
+        </div>
+        <div class="odfields">
+          <div class="odfield">
+            <span class="tag go">起</span>
+            <select id="fromSel" aria-label="出发站"></select>
+          </div>
+          <div class="odfield">
+            <span class="tag">终</span>
+            <select id="toSel" aria-label="到达站"></select>
+          </div>
+        </div>
+        <button id="swapbtn" aria-label="交换出发站与到达站">⇅</button>
       </div>
-      <div class="odfield">
-        <span class="tag">终</span>
-        <select id="toSel" aria-label="到达站"></select>
-      </div>
+    </div>
+
+    <div id="odsummary" hidden>
+      <b id="odsTime">0.0</b><small>标准时</small>
+      <span id="odsDist">0 光年</span>
+      <span id="odsMeta"></span>
     </div>
 
     <div id="riskbar" role="note" hidden></div>
@@ -1023,6 +1080,7 @@ function renderRoutes(){
     if(STATE.from && STATE.to && STATE.from === STATE.to) msg = "起点与终点相同，请选择其他目的地";
     routesEl.innerHTML = '<div class="emptyroute">' + msg + '</div>';
     markSelected();
+    updateOdSummary();
     return;
   }
   const veh = VEHICLES.find(v => v.id === STATE.vehicle);
@@ -1040,6 +1098,26 @@ function renderRoutes(){
   markSelected();
   updateRiskbar();
   updateFareUI();
+  updateOdSummary();
+}
+
+function updateOdSummary(){
+  const el = document.getElementById("odsummary");
+  const r = STATE.routes[STATE.selected];
+  if(!r){ el.hidden = true; return; }
+  el.hidden = false;
+  document.getElementById("odsTime").textContent = r.time.toFixed(1);
+  document.getElementById("odsDist").textContent = r.distance + " 光年";
+  document.getElementById("odsMeta").textContent = (r.nodes.length - 1) + " 航段";
+}
+
+function setNavChrome(on){
+  document.body.classList.toggle("navon", !!on);
+  clearTimeout(setNavChrome._t);
+  setNavChrome._t = setTimeout(() => {
+    buildStars();
+    layoutWorld();
+  }, 420);
 }
 
 function renderVehicles(){
@@ -1336,6 +1414,7 @@ function prepareNav(){
 function startNavigation(){
   if(gobtn.disabled || !STATE.routes.length) return;
   resetGesture();
+  setNavChrome(true);
   STATE.navigating = true;
   STATE.tripping = true;
   STATE.arrived = false;
@@ -1388,6 +1467,7 @@ function navTick(dt, now){
 function stopTrip(){
   if(!TRIP.active && !STATE.navigating && !STATE.arrived) return;
   resetGesture();
+  setNavChrome(false);
   TRIP.active = false;
   STATE.navigating = false;
   STATE.tripping = false;
@@ -1709,11 +1789,21 @@ function renderStationList(q){
 }
 
 /* ================= 事件绑定 / 启动 ================= */
+document.getElementById("swapbtn").onclick = () => {
+  if(STATE.navigating || STATE.arrived) return;
+  const tmp = STATE.from;
+  STATE.from = STATE.to;
+  STATE.to = tmp;
+  fromSel.value = STATE.from;
+  toSel.value = STATE.to;
+  refreshPlan();
+};
 gobtn.onclick = startNavigation;
 document.getElementById("stopBtn").onclick = stopTrip;
 document.getElementById("againBtn").onclick = () => {
   const prevTo = STATE.to;
   resetGesture();
+  setNavChrome(false);
   STATE.navigating = false;
   STATE.arrived = false;
   STATE.tripping = false;
