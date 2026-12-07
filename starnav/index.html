@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>银轨导航 · 星穹航线</title>
+<style>
+:root{
+  --bg:#0a0e1a; --bg2:#101627; --card:#141b30; --blue:#4a6cf7; --blue2:#6b8cff;
+  --gold:#f5c76a; --mint:#7ee0c3; --ink:#eef1f8; --ink2:#9aa5c0; --line:#232c4a;
+  --ease:cubic-bezier(.4,0,.2,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:"Source Han Sans SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg); color:var(--ink); overflow:hidden; touch-action:manipulation;
+}
+button,select,input{font-family:inherit}
+/* ============ 顶栏 ============ */
+#topbar{
+  position:fixed; inset:0 0 auto 0; z-index:30; height:56px;
+  display:flex; align-items:center; gap:10px; padding:0 14px;
+  background:rgba(10,14,26,.82); backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+.logo{width:30px;height:30px;flex:none}
+#topbar .brand{font-size:17px;font-weight:700;letter-spacing:1px}
+#topbar .brand small{color:var(--gold);font-size:11px;font-weight:500;margin-left:6px;letter-spacing:2px}
+#searchbtn{
+  margin-left:auto; min-width:44px; height:44px; border:0; border-radius:12px;
+  background:var(--card); color:var(--ink2); display:flex; align-items:center; padding:0 12px;
+  font-size:13px; gap:8px; cursor:pointer;
+}
+#searchbtn:active{background:#1b2440}
+#searchbtn svg{flex:none}
+/* ============ 地图区 ============ */
+#mapwrap{position:absolute; inset:56px 0 0 0; overflow:hidden}
+#starmap{position:absolute; inset:0; width:100%; height:100%}
+#world{position:absolute; inset:0; transform-origin:0 0; will-change:transform}
+/* 星系节点 */
+.node{
+  position:absolute; z-index:10; transform:translate(-50%,-50%);
+  display:flex; flex-direction:column; align-items:center; gap:5px;
+  min-width:44px; padding:4px 2px; background:none; border:0; color:var(--ink);
+  cursor:pointer;
+}
+.node .dot{
+  width:15px;height:15px;border-radius:50%;
+  background:var(--blue2); border:3px solid rgba(74,108,247,.28);
+  transition:transform .3s var(--ease), border-color .3s var(--ease), box-shadow .3s var(--ease);
+}
+.node.hub .dot{background:var(--gold); border-color:rgba(245,199,106,.3)}
+.node.sel .dot{transform:scale(1.35); border-color:rgba(245,199,106,.75); box-shadow:0 0 14px rgba(245,199,106,.55)}
+.node.onroute .dot{box-shadow:0 0 0 4px rgba(245,199,106,.07), 0 0 12px rgba(245,199,106,.38)}
+.node .nname{
+  font-size:10.5px; color:var(--ink2); text-shadow:0 1px 4px #000; white-space:nowrap;
+  max-width:150px; overflow:hidden; text-overflow:ellipsis;
+}
+.node.sel .nname{color:var(--gold)}
+.node .nbadge{
+  position:absolute; top:-7px; right:-9px; font-size:9px; line-height:1;
+  color:#0a0e1a; background:var(--gold); border-radius:6px; padding:2px 4px; font-weight:700;
+}
+.node .nbadge:empty{display:none}
+/* ============ 路线 SVG ============ */
+#routelayer{position:absolute; inset:0; width:100%; height:100%; z-index:8; pointer-events:none; overflow:visible}
+#shipline{position:absolute; inset:0; width:100%; height:100%; z-index:12; pointer-events:none; overflow:visible}
+#candidatepaths{opacity:1; transition:opacity .35s var(--ease)}
+.route-line{
+  fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:stroke;
+  cursor:pointer; transition:stroke-width .25s var(--ease), opacity .25s var(--ease);
+}
+.route-line.sel{filter:drop-shadow(0 0 5px rgba(245,199,106,.4))}
+#navdone, #navrem{
+  fill:none; stroke-linecap:round; stroke-linejoin:round; opacity:0;
+  transition:opacity .35s var(--ease); pointer-events:none;
+}
+#navdone{stroke:#55607a; stroke-width:5; opacity:0}
+#navrem{stroke-width:5.5; filter:drop-shadow(0 0 7px rgba(245,199,106,.55))}
+#routelayer.navigating #navdone{opacity:.55}
+#routelayer.navigating #navrem{opacity:1}
+#routelayer.navigating #candidatepaths{opacity:.12}
+#shipicon{
+  opacity:0; transition:opacity .35s var(--ease); pointer-events:none;
+  filter:drop-shadow(0 0 9px rgba(245,199,106,.8));
+}
+#shipicon.show{opacity:1}
+#shipicon .halo{animation:shippulse 1.7s ease-in-out infinite}
+@keyframes shippulse{0%,100%{opacity:.22}50%{opacity:.7}}
+/* ============ 底卡 ============ */
+#panel{
+  position:fixed; left:0; right:0; bottom:0; z-index:40;
+  background:var(--bg2); border-radius:20px 20px 0 0;
+  border-top:1px solid var(--line);
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  transform:translateY(0); transition:transform .35s var(--ease), max-height .35s var(--ease);
+  max-height:50vh; overflow-y:auto; overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  box-shadow:0 -12px 30px rgba(0,0,0,.35);
+}
+#panel.hidden{transform:translateY(110%)}
+#panel.navmode{max-height:52vh; overflow:hidden}
+#panel.arrivedmode{max-height:56vh; overflow-y:auto}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 8px}
+/* 起终点 */
+.odrow{display:flex; flex-direction:column; gap:6px; margin-bottom:8px}
+.odfield{
+  display:flex; align-items:center; gap:9px; height:38px;
+  background:var(--card); border:1px solid var(--line); border-radius:11px; padding:0 12px;
+}
+.odfield .tag{font-size:11px; font-weight:700; width:18px; text-align:center; flex:none; color:var(--ink2)}
+.odfield .tag.go{color:var(--gold)}
+.odfield select{
+  flex:1; height:100%; background:none; border:0; color:var(--ink); font-size:14px;
+  outline:none; appearance:none; -webkit-appearance:none; min-width:0;
+}
+.odfield select option{background:var(--card); color:var(--ink)}
+/* 路线方案卡 */
+#routes{
+  display:flex; gap:8px; overflow-x:auto; overflow-y:hidden; margin-bottom:6px;
+  padding-bottom:2px; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+#routes::-webkit-scrollbar{display:none}
+.routeopt{
+  flex:0 0 144px; scroll-snap-align:start; position:relative; overflow:hidden;
+  min-height:80px; text-align:left; color:var(--ink); cursor:pointer;
+  background:linear-gradient(155deg,rgba(255,255,255,.025),var(--card));
+  border:1px solid var(--line); border-radius:12px; padding:8px 9px 7px 12px;
+  transition:border-color .25s var(--ease), box-shadow .25s var(--ease), background .25s var(--ease);
+}
+.routeopt::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--rc); opacity:.85}
+.routeopt.on{border-color:var(--rc); background:linear-gradient(155deg,rgba(74,108,247,.10),var(--card)); box-shadow:0 0 0 1px var(--rc) inset, 0 4px 16px rgba(0,0,0,.35)}
+.routeopt:active{transform:scale(.985)}
+.rotop{display:flex; align-items:center; justify-content:space-between; gap:4px; margin-bottom:2px}
+.rotag{font-size:9.5px; color:var(--rc); border:1px solid var(--rc); border-radius:999px; padding:1px 6px; line-height:1.4; white-space:nowrap}
+.rotime{font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:.3px}
+.rotime small{font-size:9px; font-weight:400; color:var(--ink2); margin-left:2px; letter-spacing:0}
+.roname{font-size:12px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.rometa{font-size:10px; color:var(--ink2); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.emptyroute{
+  width:100%; min-height:80px; border:1px dashed var(--line); border-radius:12px;
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  color:var(--ink2); font-size:12px; line-height:1.6; padding:12px 18px;
+}
+.disclaimer{margin:0 0 8px; font-size:9.5px; color:#5d688a; line-height:1.45}
+.disclaimer b{color:#7b87a8; font-weight:500}
+/* 载具 tabs */
+#vehicletabs{display:flex; gap:7px; margin-bottom:8px}
+.vtab{
+  flex:1; min-height:50px; border:1px solid var(--line); border-radius:11px;
+  background:var(--card); color:var(--ink2); cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  font-size:10px; transition:all .25s var(--ease); padding:5px 3px;
+}
+.vtab svg{width:19px;height:19px}
+.vtab .vname{font-size:12px; font-weight:600; color:var(--ink)}
+.vtab .veta{font-size:9.5px}
+.vtab.on{border-color:var(--blue); background:rgba(74,108,247,.14); color:var(--blue2)}
+.vtab.on .veta{color:var(--blue2)}
+/* 出发按钮 */
+#gobtn{
+  width:100%; height:46px; border:0; border-radius:12px; position:sticky; bottom:0;
+  background:linear-gradient(180deg,var(--blue2),var(--blue)); color:#fff;
+  font-size:16px; font-weight:700; letter-spacing:5px; cursor:pointer;
+  transition:opacity .25s var(--ease), transform .15s var(--ease);
+  box-shadow:0 6px 18px rgba(74,108,247,.28);
+}
+#gobtn:active{transform:scale(.97)}
+#gobtn:disabled{opacity:.4; letter-spacing:2px; box-shadow:none}
+/* 行程 / 导航视图 */
+#tripview{display:none}
+#tripview.show{display:block; animation:cardin .35s var(--ease)}
+.navhead{display:flex; align-items:center; gap:10px; margin-bottom:7px}
+#navArrow{
+  width:38px;height:38px;flex:none;border-radius:11px;display:flex;align-items:center;justify-content:center;
+  background:rgba(245,199,106,.12); border:1px solid rgba(245,199,106,.38);
+  color:var(--gold); font-size:22px; line-height:1; transition:transform .35s var(--ease);
+}
+.navinstr{flex:1; min-width:0}
+.navinstr b{display:block; font-size:15px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.navinstr small{display:block; font-size:10.5px; color:var(--ink2); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+#speedBtn{
+  flex:none; width:46px; height:34px; border:1px solid var(--line); border-radius:9px;
+  background:var(--card); color:var(--gold); font-size:12px; font-weight:700; cursor:pointer;
+}
+#tripLabel{font-size:10px; color:var(--ink2); letter-spacing:.5px}
+.progressrow{display:flex; align-items:baseline; gap:8px; margin-bottom:6px; color:var(--ink2); font-size:10.5px}
+.progressrow b{color:var(--ink); font-size:14px; font-variant-numeric:tabular-nums; margin-right:1px}
+.progressrow .pct{margin-left:auto; color:var(--gold); font-size:15px; font-weight:700; font-variant-numeric:tabular-nums}
+#progress{height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin-bottom:8px}
+#pbar{
+  height:100%; width:0%; border-radius:3px;
+  background:linear-gradient(90deg,var(--blue),var(--gold));
+  transition:width .12s linear;
+}
+.navbtns{display:flex; gap:7px; margin-top:7px}
+#tripview.arrived .navbtns{display:none}
+#tripview.arrived #speedBtn{display:none}
+#tripview.arrived .navhead{display:none}
+#stopBtn{
+  flex:1; height:34px; border:1px solid var(--line); border-radius:9px;
+  background:var(--card); color:var(--ink2); font-size:12px; cursor:pointer;
+}
+#stopBtn:active{color:var(--ink); border-color:#38456c}
+/* 语音播报条 */
+#voicebar{
+  position:fixed; top:66px; left:12px; right:12px; z-index:35;
+  display:flex; align-items:center; gap:10px;
+  background:rgba(16,22,39,.92); backdrop-filter:blur(8px);
+  border:1px solid var(--line); border-radius:14px;
+  padding:9px 13px; pointer-events:none;
+  opacity:0; transform:translateY(-6px);
+  transition:opacity .35s var(--ease), transform .35s var(--ease);
+}
+#voicebar.show{opacity:1; transform:none}
+#voicebar .vico{
+  width:28px;height:28px;flex:none;border-radius:50%;
+  background:rgba(245,199,106,.15); border:1px solid rgba(245,199,106,.4);
+  display:flex;align-items:center;justify-content:center;
+}
+#voicebar .vtext{font-size:12.5px; color:var(--ink); line-height:1.35}
+#voicebar .vtext small{display:block; color:var(--ink2); font-size:10.5px; margin-top:1px}
+/* 转向提示卡 */
+#turncard{
+  position:fixed; left:12px; right:12px; bottom:calc(242px + env(safe-area-inset-bottom));
+  z-index:46; display:flex; align-items:center; gap:11px;
+  background:linear-gradient(135deg,rgba(20,27,48,.97),rgba(16,22,39,.97));
+  border:1px solid rgba(245,199,106,.42); border-radius:15px;
+  padding:11px 13px; box-shadow:0 10px 30px rgba(0,0,0,.45), 0 0 24px rgba(245,199,106,.08);
+  opacity:0; transform:translateY(10px); pointer-events:none;
+  transition:opacity .32s var(--ease), transform .32s var(--ease);
+}
+#turncard.show{opacity:1; transform:none}
+#turncard .turnico{
+  width:36px;height:36px;flex:none;border-radius:50%;
+  background:rgba(245,199,106,.14); border:1px solid rgba(245,199,106,.45);
+  display:flex;align-items:center;justify-content:center;color:var(--gold);
+  font-size:20px; line-height:1; transition:transform .4s var(--ease);
+}
+#turncard .turnbody{min-width:0; flex:1}
+#turncard .turntag{font-size:9.5px; color:var(--gold); letter-spacing:1.6px; margin-bottom:2px; white-space:nowrap}
+#turncard .turnmain{font-size:14px; font-weight:700; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+#turncard .turnsub{font-size:10px; color:var(--ink2); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+/* 事件卡 */
+#eventcard{
+  background:rgba(245,199,106,.08); border:1px solid rgba(245,199,106,.3);
+  border-radius:11px; padding:8px 11px; margin-bottom:7px; display:none;
+}
+#eventcard.show{display:block; animation:cardin .4s var(--ease)}
+#eventcard .etag{font-size:9.5px; color:var(--gold); letter-spacing:2px; margin-bottom:2px}
+#eventcard .etext{font-size:12.5px; line-height:1.4}
+/* 到达结算卡 */
+#arrivecard{
+  background:rgba(74,108,247,.12); border:1px solid rgba(74,108,247,.4);
+  border-radius:12px; padding:11px 12px; margin-top:8px; display:none; text-align:center;
+}
+#arrivecard.show{display:block; animation:cardin .4s var(--ease)}
+#arrivecard b{color:var(--gold); font-size:15px}
+#arrivecard p{color:var(--ink2); font-size:10.5px; margin-top:3px; line-height:1.5}
+.settle{display:flex; gap:7px; margin:9px 0 2px}
+.settle div{flex:1; background:rgba(10,14,26,.38); border:1px solid rgba(74,108,247,.18); border-radius:9px; padding:6px 4px}
+.settle span{display:block; font-size:9px; color:var(--ink2)}
+.settle b{display:block; font-size:14px; color:var(--gold); margin-top:2px; font-variant-numeric:tabular-nums}
+#againBtn{
+  margin-top:9px; min-height:40px; padding:0 20px; border:1px solid var(--line);
+  border-radius:10px; background:var(--card); color:var(--ink); font-size:13px; cursor:pointer;
+}
+#againBtn:active{background:#1b2440}
+/* 浮层：站点列表（搜索） */
+#sheet{
+  position:fixed; inset:0; z-index:50; background:rgba(4,6,14,.6);
+  opacity:0; pointer-events:none; transition:opacity .3s var(--ease);
+}
+#sheet.open{opacity:1; pointer-events:auto}
+#sheetbox{
+  position:absolute; left:0; right:0; bottom:0;
+  background:var(--bg2); border-radius:20px 20px 0 0; border-top:1px solid var(--line);
+  padding:16px 16px calc(20px + env(safe-area-inset-bottom));
+  transform:translateY(100%); transition:transform .35s var(--ease);
+  max-height:70vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+}
+#sheet.open #sheetbox{transform:none}
+.sheettitle{font-size:15px; font-weight:700; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between}
+.sheettitle small{font-size:10px; color:var(--ink2); font-weight:400}
+#stsearch{
+  width:100%; height:42px; margin-bottom:10px; padding:0 13px;
+  background:var(--card); border:1px solid var(--line); border-radius:11px;
+  color:var(--ink); font-size:13px; outline:none;
+}
+#stsearch:focus{border-color:var(--blue)}
+#stsearch::placeholder{color:#5d688a}
+.stlist{display:flex; flex-direction:column; gap:7px}
+.stitem{
+  display:flex; align-items:center; gap:11px; min-height:52px;
+  background:var(--card); border:1px solid var(--line); border-radius:11px;
+  padding:0 13px; cursor:pointer; color:var(--ink); text-align:left; width:100%;
+}
+.stitem:active{background:#1b2440}
+.stitem .sdot{width:9px;height:9px;border-radius:50%;background:var(--blue2);flex:none}
+.stitem.hub .sdot{background:var(--gold)}
+.stitem .sname{font-size:14px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.stitem .ssub{margin-left:auto; font-size:10px; color:var(--ink2); white-space:nowrap; flex:none}
+.stempty{color:var(--ink2); font-size:12px; text-align:center; padding:20px 0}
+/* 到达动画 */
+#arrivefx{position:fixed; inset:0; z-index:80; pointer-events:none; display:none; overflow:hidden}
+#arrivefx.show{display:block}
+.arrive-flash{
+  position:absolute; inset:0;
+  background:radial-gradient(circle at 50% 46%, rgba(245,199,106,.42), rgba(74,108,247,.12) 34%, transparent 62%);
+  animation:flashOut 1.7s ease-out forwards;
+}
+.arrive-ring{
+  position:absolute; left:50%; top:46%; width:26px; height:26px; margin:-13px 0 0 -13px;
+  border:2px solid var(--gold); border-radius:50%;
+  animation:ringOut 1.7s cubic-bezier(.2,.7,.3,1) forwards;
+}
+.arrive-ring.d2{animation-delay:.16s; border-color:var(--blue2)}
+.arrive-badge{
+  position:absolute; left:50%; top:35%; transform:translate(-50%,-50%);
+  text-align:center; width:86%; animation:badgePop .9s cubic-bezier(.2,1.3,.4,1) forwards;
+}
+.arrive-badge small{display:block; color:var(--gold); font-size:10px; letter-spacing:4px; margin-bottom:5px}
+.arrive-badge b{display:block; font-size:31px; letter-spacing:6px; color:#fff; text-shadow:0 0 22px rgba(245,199,106,.8)}
+.arrive-badge span{display:block; margin-top:7px; font-size:12px; color:var(--gold); letter-spacing:1px}
+.spark{
+  position:absolute; left:50%; top:46%; width:5px; height:5px; border-radius:50%;
+  background:var(--gold); animation:sparkFly 1.5s ease-out forwards;
+}
+@keyframes cardin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes flashOut{0%{opacity:1}100%{opacity:0}}
+@keyframes ringOut{0%{opacity:.95; transform:scale(.2)}100%{opacity:0; transform:scale(13)}}
+@keyframes badgePop{0%{opacity:0; transform:translate(-50%,-50%) scale(.55)}100%{opacity:1; transform:translate(-50%,-50%) scale(1)}}
+@keyframes sparkFly{0%{opacity:1; transform:translate(0,0) scale(1)}100%{opacity:0; transform:translate(var(--dx),var(--dy)) scale(.2)}}
+@media (max-height:700px){
+  .odfield{height:34px}
+  .odrow{gap:5px;margin-bottom:6px}
+  .routeopt{min-height:72px}
+  #routes{margin-bottom:4px}
+  .disclaimer{font-size:9px;line-height:1.4;margin-bottom:6px}
+  .vtab{min-height:44px}
+  #gobtn{height:42px}
+}
+@media (min-width:640px){
+  #panel{max-width:420px; left:50%; right:auto; width:420px; transform:translateX(-50%)}
+  #panel.hidden{transform:translate(-50%,110%)}
+  #voicebar{max-width:396px; left:50%; right:auto; width:396px; transform:translate(-50%,-6px)}
+  #voicebar.show{transform:translate(-50%,0)}
+  #turncard{max-width:396px; left:50%; right:auto; width:396px; transform:translate(-50%,10px)}
+  #turncard.show{transform:translate(-50%,0)}
+}
+</style>
+</head>
+<body>
+
+<header id="topbar">
+  <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+    <circle cx="16" cy="16" r="13" fill="none" stroke="#f5c76a" stroke-width="2"/>
+    <path d="M6 20 Q16 8 26 14" fill="none" stroke="#4a6cf7" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="16" cy="16" r="4" fill="#f5c76a"/>
+  </svg>
+  <div class="brand">银轨导航<small>星穹航线</small></div>
+  <button id="searchbtn" aria-label="选择站点">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9aa5c0" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    站点列表
+  </button>
+</header>
+
+<div id="mapwrap">
+  <canvas id="starmap"></canvas>
+  <div id="world">
+    <svg id="routelayer" aria-hidden="true">
+      <g id="candidatepaths"></g>
+      <path id="navdone" d=""></path>
+      <path id="navrem" d=""></path>
+    </svg>
+    <svg id="shipline" aria-hidden="true">
+      <g id="shipicon" class="shipicon">
+        <circle class="halo" r="16" fill="rgba(74,108,247,.16)" stroke="rgba(245,199,106,.55)" stroke-width="1"/>
+        <path d="M0 -13 L7 8 L0 4.4 L-7 8 Z" fill="#f5c76a" stroke="#fff6df" stroke-width="1" stroke-linejoin="round"/>
+        <circle cy="-2.5" r="2" fill="#0a0e1a"/>
+        <path d="M0 9 L0 17" stroke="#4a6cf7" stroke-width="3.4" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <!-- 节点由 JS 生成 -->
+  </div>
+</div>
+
+<section id="panel" class="hidden">
+  <div class="grab"></div>
+
+  <!-- 规划视图 -->
+  <div id="planview">
+    <div class="odrow">
+      <div class="odfield">
+        <span class="tag go">起</span>
+        <select id="fromSel" aria-label="出发站"></select>
+      </div>
+      <div class="odfield">
+        <span class="tag">终</span>
+        <select id="toSel" aria-label="到达站"></select>
+      </div>
+    </div>
+
+    <div id="routes" aria-label="备选航线"></div>
+
+    <p class="disclaimer">距离与航速为设定演绎 · 星图编号与航程为设定演绎，星系名称取自游戏内公开设定。线路实际以星穹列车时刻表为准。</p>
+
+    <div id="vehicletabs" role="tablist" aria-label="乘坐方式"></div>
+    <button id="gobtn" disabled>选择目的地</button>
+  </div>
+
+  <!-- 导航视图 -->
+  <div id="tripview">
+    <div class="navhead">
+      <div id="navArrow" aria-hidden="true">↑</div>
+      <div class="navinstr">
+        <b id="navInstr">星轨已锁定</b>
+        <small id="navSub">保持航向，等待跃迁窗口</small>
+      </div>
+      <button id="speedBtn" aria-label="切换导航倍速">1×</button>
+    </div>
+    <div class="progressrow">
+      <span id="tripLabel">航行中 · 星穹列车</span>
+      <span>剩余 <b id="remDist">0</b>光年</span>
+      <span>约 <b id="remTime">0</b>标准时</span>
+      <span class="pct" id="tripEta">0%</span>
+    </div>
+    <div id="progress"><div id="pbar"></div></div>
+    <div id="eventcard">
+      <div class="etag">航 道 事 件</div>
+      <div class="etext" id="eventText"></div>
+    </div>
+    <div class="navbtns">
+      <button id="stopBtn">结束导航</button>
+    </div>
+    <div id="arrivecard">
+      <b>已抵达 <span id="arriveName"></span></b>
+      <p id="arriveSub">欢迎乘坐银轨航线，本次航行顺利结束。</p>
+      <div class="settle">
+        <div><span>航行用时</span><b id="settleTime">00:00</b></div>
+        <div><span>随机事件</span><b id="settleEvents">0</b></div>
+        <div><span>航程</span><b id="settleDist">0</b></div>
+      </div>
+      <button id="againBtn">再规划一段</button>
+    </div>
+  </div>
+</section>
+
+<!-- 语音播报条 -->
+<div id="voicebar" role="status" aria-live="polite">
+  <span class="vico">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f5c76a" stroke-width="2" stroke-linecap="round"><path d="M12 2v3M12 19v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="5"/></svg>
+  </span>
+  <span class="vtext"><span id="vtextMain">—</span><small id="vtextSub">银轨导航 · 航道播报</small></span>
+</div>
+
+<!-- 转向提示卡 -->
+<div id="turncard" role="status" aria-live="polite">
+  <div class="turnico" id="turnArrow">↑</div>
+  <div class="turnbody">
+    <div class="turntag" id="turnTag">跃迁节点 · 航向修正</div>
+    <div class="turnmain" id="turnMain">保持航向</div>
+    <div class="turnsub" id="turnSub">接近中继站，保持航向</div>
+  </div>
+</div>
+
+<!-- 到达动画 -->
+<div id="arrivefx" aria-hidden="true"></div>
+
+<!-- 站点列表浮层 -->
+<div id="sheet">
+  <div id="sheetbox">
+    <div class="sheettitle">已知星域 · 航点 <small id="stcount"></small></div>
+    <input id="stsearch" type="search" inputmode="search" autocomplete="off" placeholder="搜索星域 / 航点，如：罗浮、黄金的时刻">
+    <div class="stlist" id="stlist"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   银轨导航 V2 · 星穹航线
+   V1 基线：载具切换 / 随机事件 / 语音条 / 路线推进
+   V2 增强：三方案航线生成 / rAF 沿路导航 / 转向提示 / 进度信息 / 到达结算
+   ===================================================================== */
+
+/* ================= 数据层 ================= */
+/* 星系名称取自游戏内公开设定；坐标/距离/航速为界面演绎，页面已标注 */
+const STATIONS = [
+  {id:"herta",     name:"空间站「黑塔」",          short:"黑塔空间站",      sub:"主控舱段",       x:15, y:8,  hub:true},
+  {id:"herta_hall",name:"空间站「站厅」",          short:"空间站站厅",      sub:"星轨换乘层",     x:30, y:18, hub:false},
+  {id:"jarilo",    name:"雅利洛-VI",               short:"雅利洛-VI",       sub:"贝洛伯格",       x:14, y:30, hub:true},
+  {id:"snow",      name:"贝洛伯格·大矿区",         short:"贝洛伯格大矿区",  sub:"雅利洛-VI 旧城区",x:26, y:34, hub:false},
+  {id:"luofu",     name:"仙舟「罗浮」·流云渡",      short:"流云渡",          sub:"星槎渡口",       x:44, y:7,  hub:true},
+  {id:"yaoqing",   name:"仙舟「曜青」",            short:"曜青",            sub:"飞霄将军旗舰",   x:50, y:3,  hub:true},
+  {id:"luofu_hall",name:"仙舟「罗浮」·星槎海",      short:"星槎海",          sub:"罗浮中枢",       x:52, y:12, hub:false},
+  {id:"penacony",  name:"匹诺康尼「黄金的时刻」",    short:"黄金的时刻",      sub:"盛会之星",       x:76, y:9,  hub:true},
+  {id:"dream",     name:"匹诺康尼「筑梦边境」",      short:"筑梦边境",        sub:"梦境浅层",       x:81, y:26, hub:false},
+  {id:"starcity",  name:"千星城",                  short:"千星城",          sub:"群星之城",       x:79, y:36, hub:true},
+  {id:"erpark",    name:"二相乐园",                short:"二相乐园",        sub:"星海乐园",       x:70, y:42, hub:true},
+  {id:"amphoreus", name:"翁法罗斯「晨昏之眼」",      short:"晨昏之眼",        sub:"泰坦回廊",       x:84, y:48, hub:true},
+  {id:"amph_gate", name:"翁法罗斯「神悟树庭」",      short:"神悟树庭",        sub:"黄金裔圣所",     x:72, y:52, hub:false}
+];
+const STATION_BY_ID = {};
+STATIONS.forEach(s => { STATION_BY_ID[s.id] = s; });
+
+/* 载具航速：星穹列车沿星轨跃迁，设定内为跨星系最快；星槎轻巧但只宜短程摆渡 */
+const VEHICLES = [
+  {id:"train",   name:"星穹列车", eta:"星轨跃迁", spd:3.2, icon:"M3 17h18M6 17V9a3 3 0 013-3h6a3 3 0 013 3v8M8 21h2m4 0h2"},
+  {id:"starboat",name:"仙舟星槎", eta:"轻快·短程摆渡", spd:1.2, icon:"M4 15c4 3 12 3 16 0M12 15V5l4 6h-8z"},
+  {id:"warp",    name:"跃迁快线", eta:"曲率巡航", spd:2.0, icon:"M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"}
+];
+
+/* 星域航路：risk 乱流风险，scenic 观景权重（0~1，设定演绎） */
+const EDGE_DEFS = [
+  ["herta","herta_hall",0.04,0.15],
+  ["herta","luofu",0.10,0.45],
+  ["herta","penacony",0.18,0.40],
+  ["herta_hall","jarilo",0.05,0.10],
+  ["herta_hall","luofu",0.08,0.30],
+  ["herta_hall","penacony",0.14,0.45],
+  ["herta_hall","snow",0.18,0.30],
+  ["jarilo","snow",0.10,0.25],
+  ["jarilo","luofu",0.16,0.35],
+  ["jarilo","luofu_hall",0.09,0.30],
+  ["snow","amph_gate",0.24,0.55],
+  ["snow","luofu_hall",0.16,0.40],
+  ["luofu","luofu_hall",0.03,0.35],
+  ["luofu","yaoqing",0.05,0.30],
+  ["luofu_hall","yaoqing",0.06,0.25],
+  ["luofu","penacony",0.14,0.50],
+  ["luofu","amphoreus",0.18,0.60],
+  ["luofu_hall","penacony",0.07,0.45],
+  ["luofu_hall","dream",0.18,0.65],
+  ["luofu_hall","amphoreus",0.10,0.50],
+  ["penacony","dream",0.12,0.75],
+  ["penacony","amphoreus",0.20,0.65],
+  ["dream","amphoreus",0.10,0.70],
+  ["dream","amph_gate",0.18,0.55],
+  ["amphoreus","amph_gate",0.07,0.65],
+  ["penacony","erpark",0.14,0.60],
+  ["penacony","starcity",0.16,0.50],
+  ["dream","erpark",0.15,0.60],
+  ["erpark","starcity",0.12,0.55],
+  ["erpark","amphoreus",0.16,0.65],
+  ["starcity","amphoreus",0.18,0.60]
+];
+
+const STATE = {
+  from:"herta", to:"jarilo", vehicle:"train", routes:[], selected:0,
+  tripping:false, navigating:false, arrived:false
+};
+
+const TRIP = {
+  active:false, route:null, d:"", pathLen:0, progress:0, traveled:0,
+  totalDist:0, baseSpeed:0, userSpeed:1, elapsed:0,
+  prompts:[], promptIndex:0, nextNodeIndex:1, lastPromptAt:0,
+  eventWindows:[], eventCount:0, eventBoost:1, eventBoostUntil:0, lastEventAt:0,
+  shipPx:null, focusH:190, startTs:0
+};
+
+/* ================= DOM ================= */
+const cv = document.getElementById("starmap"), cx = cv.getContext("2d");
+const mapwrap = document.getElementById("mapwrap");
+const world = document.getElementById("world");
+const routelayer = document.getElementById("routelayer");
+const candidateG = document.getElementById("candidatepaths");
+const navdone = document.getElementById("navdone");
+const navrem = document.getElementById("navrem");
+const shipicon = document.getElementById("shipicon");
+const panel = document.getElementById("panel");
+const planview = document.getElementById("planview");
+const tripview = document.getElementById("tripview");
+const routesEl = document.getElementById("routes");
+const fromSel = document.getElementById("fromSel");
+const toSel = document.getElementById("toSel");
+const gobtn = document.getElementById("gobtn");
+const vt = document.getElementById("vehicletabs");
+const pbar = document.getElementById("pbar");
+const eventcard = document.getElementById("eventcard");
+const arrivecard = document.getElementById("arrivecard");
+const turncard = document.getElementById("turncard");
+const voicebar = document.getElementById("voicebar");
+const arrivefx = document.getElementById("arrivefx");
+const speedBtn = document.getElementById("speedBtn");
+const sheet = document.getElementById("sheet");
+const stlist = document.getElementById("stlist");
+const stsearch = document.getElementById("stsearch");
+const stcount = document.getElementById("stcount");
+
+const NS = "http://www.w3.org/2000/svg";
+let MAPW = 0, MAPH = 0;
+let CAM = {x:0, y:0, s:1};
+
+function clamp(n, a, b){ return Math.min(b, Math.max(a, n)); }
+function fmt1(n){ return (Math.round(n * 10) / 10).toFixed(1); }
+function fmtClock(sec){
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+}
+function measureMap(){
+  MAPW = mapwrap.clientWidth || innerWidth;
+  MAPH = mapwrap.clientHeight || (innerHeight - 56);
+}
+function nodePx(st){
+  return { x: st.x / 100 * MAPW, y: st.y / 100 * MAPH };
+}
+
+/* ================= 星空 canvas ================= */
+let stars = [];
+function buildStars(){
+  const cw = mapwrap.clientWidth || innerWidth;
+  const ch = mapwrap.clientHeight || (innerHeight - 56);
+  cv.width = Math.max(1, Math.floor(cw * devicePixelRatio));
+  cv.height = Math.max(1, Math.floor(ch * devicePixelRatio));
+  stars = Array.from({length:150}, () => ({
+    x: Math.random() * cv.width,
+    y: Math.random() * cv.height,
+    r: (Math.random() * 1.3 + .4) * devicePixelRatio,
+    a: Math.random() * .6 + .25
+  }));
+}
+function drawStars(){
+  const dpr = devicePixelRatio || 1;
+  cx.clearRect(0, 0, cv.width, cv.height);
+  const g = cx.createRadialGradient(cv.width * .7, cv.height * .2, 0, cv.width * .7, cv.height * .2, cv.width * .8);
+  g.addColorStop(0, "rgba(74,108,247,.08)");
+  g.addColorStop(1, "rgba(10,14,26,0)");
+  cx.fillStyle = g;
+  cx.fillRect(0, 0, cv.width, cv.height);
+  const ox = CAM.x * .045 * dpr, oy = CAM.y * .045 * dpr;
+  for(const s of stars){
+    cx.globalAlpha = s.a * (0.75 + 0.25 * Math.sin(Date.now() / 900 + s.x));
+    cx.fillStyle = "#cdd6ff";
+    cx.beginPath();
+    cx.arc(s.x + ox, s.y + oy, s.r, 0, 7);
+    cx.fill();
+  }
+  cx.globalAlpha = 1;
+}
+(function starLoop(){
+  drawStars();
+  requestAnimationFrame(starLoop);
+})();
+
+/* ================= 节点渲染 ================= */
+function renderNodes(){
+  world.querySelectorAll(".node").forEach(n => n.remove());
+  for(const st of STATIONS){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "node" + (st.hub ? " hub" : "");
+    b.style.left = st.x + "%";
+    b.style.top = st.y + "%";
+    b.dataset.id = st.id;
+    b.setAttribute("aria-label", "前往" + st.short);
+    b.innerHTML = '<span class="dot"></span><span class="nname">' + st.name + '</span><span class="nbadge"></span>';
+    b.onclick = () => pickStation(st.id);
+    world.appendChild(b);
+  }
+}
+function markSelected(){
+  const route = STATE.routes[STATE.selected];
+  const on = {};
+  if(route) route.nodes.forEach(id => { on[id] = true; });
+  world.querySelectorAll(".node").forEach(n => {
+    const id = n.dataset.id;
+    n.classList.toggle("sel", id === STATE.from || id === STATE.to);
+    n.classList.toggle("onroute", !!on[id]);
+    const badge = n.querySelector(".nbadge");
+    if(badge) badge.textContent = (id === STATE.from) ? "起" : ((id === STATE.to) ? "终" : "");
+  });
+}
+
+/* ================= 航路图 ================= */
+const GRAPH = {};
+function edgeDist(a, b){
+  const dx = (b.x - a.x);
+  const dy = (b.y - a.y) * 1.6;
+  return Math.hypot(dx, dy) * 1.25 + 3;
+}
+function buildGraph(){
+  for(const def of EDGE_DEFS){
+    const A = STATION_BY_ID[def[0]], B = STATION_BY_ID[def[1]];
+    if(!A || !B) continue;
+    const e = {a:def[0], b:def[1], dist:edgeDist(A, B), risk:def[2], scenic:def[3]};
+    if(!GRAPH[e.a]) GRAPH[e.a] = [];
+    if(!GRAPH[e.b]) GRAPH[e.b] = [];
+    GRAPH[e.a].push(e);
+    GRAPH[e.b].push(e);
+  }
+}
+function edgeBetween(a, b){
+  const list = GRAPH[a] || [];
+  for(const e of list){
+    if((e.a === a && e.b === b) || (e.a === b && e.b === a)) return e;
+  }
+  return null;
+}
+function pathKey(nodes){ return nodes.join(">"); }
+
+function enumeratePaths(from, to){
+  const results = [];
+  const visited = {};
+  visited[from] = true;
+  const MAX_HOPS = 6;
+  function walk(cur, nodes, edges, dist, riskAcc, scenicAcc){
+    if(cur === to){
+      results.push({
+        key:pathKey(nodes), nodes:nodes.slice(), edges:edges.slice(), dist:dist,
+        risk: dist > 0 ? riskAcc / dist : 0,
+        scenic: dist > 0 ? scenicAcc / dist : 0,
+        hops: nodes.length - 1
+      });
+      return;
+    }
+    if(nodes.length > MAX_HOPS) return;
+    const list = GRAPH[cur] || [];
+    for(const e of list){
+      const nxt = e.a === cur ? e.b : e.a;
+      if(visited[nxt]) continue;
+      visited[nxt] = true;
+      nodes.push(nxt);
+      edges.push(e);
+      walk(nxt, nodes, edges, dist + e.dist, riskAcc + e.risk * e.dist, scenicAcc + e.scenic * e.dist);
+      edges.pop();
+      nodes.pop();
+      delete visited[nxt];
+    }
+  }
+  walk(from, [from], [], 0, 0, 0);
+  return results;
+}
+
+function makeRoute(p, tag, name, color, desc){
+  const r = {
+    key:p.key, nodes:p.nodes, tag:tag, name:name, color:color, desc:desc,
+    rawDist:p.dist, distance:Math.max(1, Math.round(p.dist)),
+    risk:p.risk, scenic:p.scenic, hops:p.hops,
+    segs:[], nodeCum:[0], time:1, el:null
+  };
+  let acc = 0;
+  for(let i = 0; i < p.nodes.length - 1; i++){
+    const e = edgeBetween(p.nodes[i], p.nodes[i + 1]);
+    if(!e) continue;
+    r.segs.push({from:p.nodes[i], to:p.nodes[i + 1], dist:e.dist, start:acc, end:acc + e.dist});
+    acc += e.dist;
+    r.nodeCum.push(acc / p.dist);
+  }
+  return r;
+}
+
+function buildRoutes(){
+  const raw = enumeratePaths(STATE.from, STATE.to);
+  if(!raw.length) return [];
+  raw.sort((a, b) => a.dist - b.dist);
+  const fastest = raw[0];
+  const fastestKey = fastest.key;
+
+  /* 最稳：在时间可接受范围内选乱流风险最低的路径 */
+  let stable = null;
+  const stablePool = raw.filter(p => p.key !== fastestKey && p.dist <= fastest.dist * 1.9);
+  if(stablePool.length){
+    stablePool.sort((a, b) => (a.risk - b.risk) || (a.dist - b.dist));
+    stable = stablePool[0];
+  }
+
+  /* 风景线：航程约束内选观景权重最高的路径 */
+  let scenic = null;
+  const scenicPool = raw.filter(p => {
+    if(p.key === fastestKey) return false;
+    if(stable && p.key === stable.key) return false;
+    return p.dist <= fastest.dist * 2.6;
+  });
+  if(scenicPool.length){
+    scenicPool.sort((a, b) => (b.scenic - a.scenic) || (a.dist - b.dist));
+    scenic = scenicPool[0];
+  }
+
+  const out = [];
+  out.push(makeRoute(fastest, "最快", "星轨直航", "#f5c76a", "少换乘，优先接入稳定跃迁窗口"));
+  if(stable) out.push(makeRoute(stable, "最稳", "护航巡航", "#4a6cf7", "避开乱流航段，仙舟护航编队随行"));
+  if(scenic) out.push(makeRoute(scenic, "风景线", "观景慢线", "#7ee0c3", "绕行星海观景点，航程更从容"));
+
+  /* 极端星域兜底：至少给两条可选路径 */
+  if(out.length < 2){
+    for(const p of raw){
+      if(out.some(r => r.key === p.key)) continue;
+      out.push(makeRoute(p, "备选", "备用航线", "#a78bfa", "星图重新计算的备用航路"));
+      break;
+    }
+  }
+  return out.slice(0, 3);
+}
+
+function routeTime(route, veh){
+  const ly = route ? route.distance : 0;
+  return Math.max(1, Math.round(ly / (veh.spd * 10) * 10) / 10);
+}
+function updateRouteTimes(){
+  const veh = VEHICLES.find(v => v.id === STATE.vehicle);
+  STATE.routes.forEach(r => { r.time = routeTime(r, veh); });
+}
+
+/* ================= 路线绘制 ================= */
+function routeD(route){
+  const pts = route.nodes.map(id => nodePx(STATION_BY_ID[id]));
+  if(pts.length < 2) return "";
+  if(pts.length === 2){
+    const a = pts[0], b = pts[1];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    let sign = 1;
+    const seed = (route.key.charCodeAt(0) + route.key.charCodeAt(route.key.length - 1)) % 2;
+    if(seed === 0) sign = -1;
+    const bow = Math.min(70, len * 0.17) * sign;
+    const cx0 = clamp((a.x + b.x) / 2 + nx * bow, 12, MAPW - 12);
+    const cy0 = clamp((a.y + b.y) / 2 + ny * bow, 8, MAPH * .56);
+    return "M" + a.x + " " + a.y + " Q" + cx0 + " " + cy0 + " " + b.x + " " + b.y;
+  }
+  let d = "M" + pts[0].x + " " + pts[0].y;
+  for(let i = 0; i < pts.length - 1; i++){
+    const p0 = pts[i - 1] || pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] || p2;
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    d += " C" + c1x + " " + c1y + " " + c2x + " " + c2y + " " + p2.x + " " + p2.y;
+  }
+  return d;
+}
+
+function applyRouteHighlight(){
+  STATE.routes.forEach((r, i) => {
+    if(!r.el) return;
+    const on = i === STATE.selected;
+    r.el.classList.toggle("sel", on);
+    r.el.style.opacity = on ? "1" : ".24";
+    r.el.style.strokeWidth = on ? "4.2" : "2.2";
+  });
+}
+
+function renderRoutePaths(animate){
+  candidateG.innerHTML = "";
+  STATE.routes.forEach((r, i) => {
+    const d = routeD(r);
+    r.d = d;
+    const el = document.createElementNS(NS, "path");
+    el.setAttribute("d", d);
+    el.setAttribute("class", "route-line");
+    el.setAttribute("stroke", r.color);
+    el.style.opacity = i === STATE.selected ? "1" : ".24";
+    el.style.strokeWidth = i === STATE.selected ? "4.2" : "2.2";
+    el.addEventListener("click", () => selectRoute(i));
+    candidateG.appendChild(el);
+    r.el = el;
+    r.pathLen = el.getTotalLength();
+    if(animate){
+      const L = r.pathLen;
+      el.style.strokeDasharray = L + " " + L;
+      el.style.strokeDashoffset = String(L);
+      requestAnimationFrame(() => {
+        el.style.transition = "stroke-dashoffset .9s cubic-bezier(.4,0,.2,1)";
+        el.style.strokeDashoffset = "0";
+      });
+      setTimeout(() => {
+        if(r.el === el){
+          el.style.strokeDasharray = "none";
+          el.style.strokeDashoffset = "0";
+          el.style.transition = "";
+        }
+      }, 1000);
+    }
+  });
+  applyRouteHighlight();
+}
+
+function setShipPose(frac){
+  const r = TRIP.route;
+  if(!r || !r.el){ shipicon.classList.remove("show"); return; }
+  const L = r.pathLen || r.el.getTotalLength();
+  const at = clamp(frac, 0, 1) * L;
+  const p1 = r.el.getPointAtLength(Math.max(0, at - 1.5));
+  const p2 = r.el.getPointAtLength(Math.min(L, at + 1.5));
+  const pt = r.el.getPointAtLength(at);
+  const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI + 90;
+  shipicon.setAttribute("transform", "translate(" + pt.x + " " + pt.y + ") rotate(" + ang + ")");
+  shipicon.classList.add("show");
+  TRIP.shipPx = {x:pt.x, y:pt.y};
+}
+
+function updateShipIdle(){
+  if(STATE.navigating || STATE.arrived) return;
+  const r = STATE.routes[STATE.selected];
+  if(!r || !r.el){
+    shipicon.classList.remove("show");
+    TRIP.shipPx = null;
+    return;
+  }
+  TRIP.route = r;
+  setShipPose(0.015);
+}
+
+/* ================= 规划逻辑 ================= */
+function initSelects(){
+  const opts = STATIONS.map(s => '<option value="' + s.id + '">' + s.name + '</option>').join("");
+  fromSel.innerHTML = opts;
+  toSel.innerHTML = '<option value="">选择目的地</option>' + opts;
+  fromSel.value = STATE.from;
+  toSel.value = STATE.to;
+  fromSel.onchange = () => {
+    STATE.from = fromSel.value;
+    if(STATE.to === STATE.from){ STATE.to = ""; toSel.value = ""; }
+    markSelected();
+    refreshPlan();
+  };
+  toSel.onchange = () => {
+    if(toSel.value && toSel.value === STATE.from){
+      speak("起点与终点相同", "请选择其他目的地");
+    }
+    STATE.to = toSel.value;
+    markSelected();
+    refreshPlan();
+  };
+}
+
+function pickStation(id){
+  if(STATE.navigating || STATE.arrived) return;
+  if(id === STATE.from){
+    speak("已在起点「" + STATION_BY_ID[id].short + "」", "点击其他航点设为目的地");
+    return;
+  }
+  STATE.to = id;
+  toSel.value = id;
+  markSelected();
+  refreshPlan();
+}
+
+function renderRoutes(){
+  if(!STATE.routes.length){
+    let msg = "选择目的地，生成 2~3 条星穹航线";
+    if(STATE.from && STATE.to && STATE.from === STATE.to) msg = "起点与终点相同，请选择其他目的地";
+    routesEl.innerHTML = '<div class="emptyroute">' + msg + '</div>';
+    markSelected();
+    return;
+  }
+  routesEl.innerHTML = STATE.routes.map((r, i) => {
+    return '<button class="routeopt' + (i === STATE.selected ? ' on' : '') + '" data-i="' + i + '" style="--rc:' + r.color + '" aria-label="选择' + r.tag + '航线' + r.name + '">'
+      + '<div class="rotop"><span class="rotag">' + r.tag + '</span><span class="rotime">' + r.time.toFixed(1) + '<small>标准时</small></span></div>'
+      + '<div class="roname">' + r.name + '</div>'
+      + '<div class="rometa">' + r.distance + ' 光年 · ' + (r.nodes.length - 1) + ' 航段</div>'
+      + '</button>';
+  }).join("");
+  routesEl.querySelectorAll(".routeopt").forEach(b => {
+    b.onclick = () => selectRoute(parseInt(b.dataset.i, 10));
+  });
+  markSelected();
+}
+
+function renderVehicles(){
+  const r = STATE.routes[STATE.selected];
+  const veh = VEHICLES.find(v => v.id === STATE.vehicle);
+  vt.innerHTML = "";
+  for(const v of VEHICLES){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "vtab" + (v.id === STATE.vehicle ? " on" : "");
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", v.id === STATE.vehicle ? "true" : "false");
+    const eta = r ? ("约 " + routeTime(r, v).toFixed(1) + " 标准时") : v.eta;
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="' + v.icon + '"/></svg>'
+      + '<span class="vname">' + v.name + '</span><span class="veta">' + eta + '</span>';
+    b.onclick = () => {
+      STATE.vehicle = v.id;
+      updateRouteTimes();
+      renderRoutes();
+      renderVehicles();
+      updateShipIdle();
+      speak("已切换载具 · " + v.name, "航线时间已重新计算");
+    };
+    vt.appendChild(b);
+  }
+  if(veh) document.getElementById("tripLabel").textContent = "航行中 · " + veh.name;
+}
+
+function refreshPlan(){
+  const same = STATE.from && STATE.to && STATE.from === STATE.to;
+  if(!STATE.from || !STATE.to || same){
+    STATE.routes = [];
+    STATE.selected = 0;
+    TRIP.route = null;
+    renderRoutePaths(false);
+    renderRoutes();
+    renderVehicles();
+    gobtn.disabled = true;
+    gobtn.textContent = "选择目的地";
+    updateShipIdle();
+    return;
+  }
+  STATE.routes = buildRoutes();
+  STATE.selected = 0;
+  updateRouteTimes();
+  renderRoutes();
+  renderRoutePaths(true);
+  renderVehicles();
+  gobtn.disabled = STATE.routes.length === 0;
+  gobtn.textContent = STATE.routes.length ? "开始导航" : "无可用航线";
+  updateShipIdle();
+}
+
+function selectRoute(i){
+  if(!STATE.routes[i] || STATE.navigating || STATE.arrived) return;
+  STATE.selected = i;
+  applyRouteHighlight();
+  renderRoutes();
+  renderVehicles();
+  updateShipIdle();
+}
+
+/* ================= 语音播报 ================= */
+let voiceTimer = null;
+function speak(main, sub){
+  document.getElementById("vtextMain").textContent = main;
+  document.getElementById("vtextSub").textContent = sub || "银轨导航 · 航道播报";
+  voicebar.classList.add("show");
+  clearTimeout(voiceTimer);
+  voiceTimer = setTimeout(() => voicebar.classList.remove("show"), 4200);
+}
+
+/* ================= 转向提示 ================= */
+let turnTimer = null;
+function hideTurnCard(){
+  turncard.classList.remove("show");
+  clearTimeout(turnTimer);
+}
+function showTurnCard(p){
+  const node = STATION_BY_ID[p.nodeId] || {short:"星海中继站"};
+  const arrow = document.getElementById("turnArrow");
+  const tagEl = document.getElementById("turnTag");
+  const mainEl = document.getElementById("turnMain");
+  const subEl = document.getElementById("turnSub");
+  let main, sub, tag;
+
+  if(p.final){
+    tag = "终点接入";
+    main = "即将抵达 · " + (STATION_BY_ID[STATE.to] ? STATION_BY_ID[STATE.to].short : "目的地");
+    sub = "星轨正在接入终点泊位，请保持航向";
+    arrow.textContent = "◎";
+    arrow.style.transform = "rotate(0deg)";
+  }else if(p.deg < 8){
+    tag = "航向保持";
+    main = "保持航向，穿越中继站";
+    sub = "接近中继站，保持航向 · 「" + node.short + "」 · 提前 1 个航段";
+    arrow.textContent = "↑";
+    arrow.style.transform = "rotate(0deg)";
+  }else{
+    tag = "跃迁节点 · 航向修正";
+    main = "跃迁节点 · 航向修正 " + p.deg + "°";
+    sub = "接近中继站「" + node.short + "」 · " + p.side + "修正 · 提前 1 个航段";
+    arrow.textContent = "↑";
+    arrow.style.transform = "rotate(" + p.diffDeg + "deg)";
+  }
+
+  tagEl.textContent = tag;
+  mainEl.textContent = main;
+  subEl.textContent = sub;
+  turncard.classList.add("show");
+  clearTimeout(turnTimer);
+  turnTimer = setTimeout(() => turncard.classList.remove("show"), 3500);
+
+  let hudSub;
+  if(p.final){
+    hudSub = "星轨接入终点泊位";
+  }else if(p.deg < 8){
+    hudSub = "接近「" + node.short + "」 · 保持航向";
+  }else{
+    hudSub = "接近「" + node.short + "」 · " + p.side + " " + p.deg + "°";
+  }
+  document.getElementById("navInstr").textContent = main;
+  document.getElementById("navSub").textContent = hudSub;
+}
+
+function turnInfo(aId, bId, cId){
+  const A = nodePx(STATION_BY_ID[aId]);
+  const B = nodePx(STATION_BY_ID[bId]);
+  const C = nodePx(STATION_BY_ID[cId]);
+  const inAng = Math.atan2(B.y - A.y, B.x - A.x);
+  const outAng = Math.atan2(C.y - B.y, C.x - B.x);
+  let diff = outAng - inAng;
+  while(diff > Math.PI) diff -= Math.PI * 2;
+  while(diff < -Math.PI) diff += Math.PI * 2;
+  const diffDeg = Math.round(diff * 180 / Math.PI);
+  return {
+    deg: Math.abs(diffDeg),
+    diffDeg: diffDeg,
+    side: diffDeg >= 0 ? "右舷" : "左舷"
+  };
+}
+
+/* 提前 1~2 个航段触发：在进入上一航段不久即预告下一个转向节点 */
+function buildPrompts(route){
+  const ps = [];
+  const D = route.distance;
+  for(let j = 1; j < route.nodes.length - 1; j++){
+    const info = turnInfo(route.nodes[j - 1], route.nodes[j], route.nodes[j + 1]);
+    const seg = route.segs[j - 1];
+    const prev = route.segs[j - 2];
+    if(!seg) continue;
+    const lead = seg.dist * 1.15 + (prev ? prev.dist * 0.35 : 0);
+    const nodeAt = route.nodeCum[j] * D;
+    const floor = route.nodeCum[j - 1] * D + (prev ? prev.dist * 0.08 : seg.dist * 0.10);
+    let at = Math.max(floor, nodeAt - lead);
+    at = Math.min(at, nodeAt - seg.dist * 0.12);
+    ps.push({
+      at: at, nodeId: route.nodes[j], deg: info.deg, diffDeg: info.diffDeg,
+      side: info.side, final: false
+    });
+  }
+  const dest = STATION_BY_ID[STATE.to];
+  ps.push({
+    at: D * 0.88, nodeId: STATE.to, deg: 0, diffDeg: 0, side: "",
+    final: true, destName: dest ? dest.short : ""
+  });
+  ps.sort((a, b) => a.at - b.at);
+  return ps;
+}
+
+/* ================= 导航态 ================= */
+const EVENTS = [
+  {tag:"陨石带", text:"前方检测到陨石带，减速绕行中。", eta:"预计延长航行时间", step:.6, prob:.32},
+  {tag:"护航编队", text:"仙舟护航舰队接入编队，全速前进。", eta:"预计缩短航行时间", step:1.7, prob:.22},
+  {tag:"梦境乱流", text:"匹诺康尼梦境乱流溢出，航速波动。", eta:"请注意颠簸", step:.5, prob:.2},
+  {tag:"跃迁窗口", text:"捕获到稳定跃迁窗口，巡航提速。", eta:"预计缩短航行时间", step:2.2, prob:.16},
+  {tag:"支援信号", text:"收到星穹列车支援信号，航速恢复标准。", eta:"航行状态正常", step:1.0, prob:.1}
+];
+
+function triggerRandomEvent(now){
+  if(now - TRIP.lastEventAt < 2800) return;
+  const total = EVENTS.reduce((s, e) => s + e.prob, 0);
+  let r = Math.random() * total;
+  let ev = EVENTS[0];
+  for(const e of EVENTS){
+    if((r -= e.prob) <= 0){ ev = e; break; }
+  }
+  TRIP.lastEventAt = now;
+  TRIP.eventCount += 1;
+  TRIP.eventBoost = ev.step;
+  TRIP.eventBoostUntil = now + 4200;
+  eventcard.querySelector(".etag").textContent = "航 道 事 件 · " + ev.tag;
+  document.getElementById("eventText").textContent = ev.text;
+  eventcard.classList.add("show");
+  speak(ev.text, ev.eta);
+  clearTimeout(triggerRandomEvent._t);
+  triggerRandomEvent._t = setTimeout(() => eventcard.classList.remove("show"), 3800);
+}
+function maybeTriggerEvent(frac, now){
+  for(let i = 0; i < TRIP.eventWindows.length; i++){
+    const w = TRIP.eventWindows[i];
+    if(!w.fired && frac >= w.lo){
+      w.fired = true;
+      if(Math.random() < 0.74) triggerRandomEvent(now);
+      return;
+    }
+  }
+}
+
+function updateNavPaths(frac){
+  const L = TRIP.pathLen || 1;
+  const x = clamp(frac, 0, 1) * L;
+  navrem.style.strokeDasharray = L + " " + L;
+  navrem.style.strokeDashoffset = String(-x);
+  navrem.style.opacity = frac >= 0.9995 ? "0" : "";
+}
+
+function updateNavHUD(frac){
+  const r = TRIP.route;
+  if(!r) return;
+  pbar.style.width = (frac * 100).toFixed(2) + "%";
+  document.getElementById("tripEta").textContent = Math.round(frac * 100) + "%";
+  document.getElementById("remDist").textContent = fmt1(Math.max(0, r.distance * (1 - frac)));
+  document.getElementById("remTime").textContent = fmt1(Math.max(0, r.time * (1 - frac)));
+}
+
+function updateNextNode(frac){
+  const r = TRIP.route;
+  if(!r) return;
+  while(TRIP.nextNodeIndex < r.nodes.length && frac >= r.nodeCum[TRIP.nextNodeIndex] - 0.00005){
+    const passedId = r.nodes[TRIP.nextNodeIndex];
+    TRIP.nextNodeIndex += 1;
+    if(TRIP.nextNodeIndex < r.nodes.length){
+      const nextId = r.nodes[TRIP.nextNodeIndex];
+      const next = STATION_BY_ID[nextId];
+      const rest = r.distance * (r.nodeCum[TRIP.nextNodeIndex] - frac);
+      document.getElementById("navInstr").textContent = "已通过「" + STATION_BY_ID[passedId].short + "」";
+      document.getElementById("navSub").textContent = "下一航点 · " + next.short + " · 约 " + fmt1(Math.max(0, rest)) + " 光年";
+      document.getElementById("navArrow").style.transform = "rotate(0deg)";
+    }
+  }
+}
+
+function prepareNav(){
+  const r = STATE.routes[STATE.selected];
+  if(!r || !r.el) return false;
+  TRIP.route = r;
+  TRIP.d = r.el.getAttribute("d") || routeD(r);
+  TRIP.pathLen = r.pathLen || r.el.getTotalLength();
+  TRIP.totalDist = r.distance;
+  TRIP.progress = 0;
+  TRIP.traveled = 0;
+  TRIP.elapsed = 0;
+  TRIP.userSpeed = 1;
+  TRIP.eventCount = 0;
+  TRIP.eventBoost = 1;
+  TRIP.eventBoostUntil = 0;
+  TRIP.lastEventAt = 0;
+  TRIP.promptIndex = 0;
+  TRIP.nextNodeIndex = 1;
+  TRIP.prompts = buildPrompts(r);
+  TRIP.eventWindows = [{lo:.32, hi:.46, fired:false}, {lo:.66, hi:.82, fired:false}];
+  const veh = VEHICLES.find(v => v.id === STATE.vehicle);
+  const dur = clamp(14 + r.distance * 0.06, 14, 32) / Math.sqrt(veh.spd);
+  TRIP.baseSpeed = TRIP.totalDist / Math.max(10, dur);
+
+  navdone.setAttribute("d", TRIP.d);
+  navrem.setAttribute("d", TRIP.d);
+  navdone.style.strokeDasharray = "none";
+  navrem.style.strokeDasharray = TRIP.pathLen + " " + TRIP.pathLen;
+  navrem.style.strokeDashoffset = "0";
+  navrem.style.stroke = r.color;
+  navrem.style.opacity = "";
+  navdone.style.opacity = "";
+  speedBtn.textContent = "1×";
+  pbar.style.width = "0%";
+  document.getElementById("tripEta").textContent = "0%";
+  document.getElementById("remDist").textContent = fmt1(r.distance);
+  document.getElementById("remTime").textContent = fmt1(r.time);
+  document.getElementById("tripLabel").textContent = "航行中 · " + veh.name;
+  document.getElementById("navInstr").textContent = "星轨已锁定 · " + r.name;
+  document.getElementById("navSub").textContent = "全程 " + r.distance + " 光年 · 预计 " + r.time.toFixed(1) + " 标准时";
+  document.getElementById("arrivecard").classList.remove("show");
+  eventcard.classList.remove("show");
+  tripview.classList.remove("arrived");
+  panel.classList.remove("arrivedmode");
+  setShipPose(0);
+  updateNavPaths(0);
+  return true;
+}
+
+function startNavigation(){
+  if(gobtn.disabled || !STATE.routes.length) return;
+  STATE.navigating = true;
+  STATE.tripping = true;
+  STATE.arrived = false;
+  document.getElementById("navArrow").textContent = "↑";
+  document.getElementById("navArrow").style.transform = "rotate(0deg)";
+  planview.style.display = "none";
+  tripview.classList.add("show");
+  panel.classList.add("navmode");
+  panel.classList.remove("arrivedmode");
+  routelayer.classList.add("navigating");
+  hideTurnCard();
+  if(!prepareNav()){
+    stopTrip();
+    return;
+  }
+  TRIP.active = true;
+  TRIP.startTs = performance.now();
+  TRIP.focusH = panel.offsetHeight || 180;
+  const r = TRIP.route;
+  speak("导航开始 · " + r.name, "全程 " + r.distance + " 光年 · " + r.nodes.length + " 个航点");
+}
+
+function navTick(dt, now){
+  if(!TRIP.active) return;
+  TRIP.elapsed += dt;
+  const boost = now < TRIP.eventBoostUntil ? TRIP.eventBoost : 1;
+  const speed = TRIP.baseSpeed * TRIP.userSpeed * boost;
+  TRIP.traveled = Math.min(TRIP.totalDist, TRIP.traveled + speed * dt);
+  const frac = TRIP.totalDist > 0 ? TRIP.traveled / TRIP.totalDist : 1;
+  TRIP.progress = frac;
+
+  setShipPose(frac);
+  updateNavPaths(frac);
+  updateNavHUD(frac);
+  updateNextNode(frac);
+  maybeTriggerEvent(frac, now);
+
+  if(TRIP.promptIndex < TRIP.prompts.length){
+    const p = TRIP.prompts[TRIP.promptIndex];
+    if(TRIP.traveled >= p.at && now - TRIP.lastPromptAt > 2400){
+      TRIP.promptIndex += 1;
+      TRIP.lastPromptAt = now;
+      showTurnCard(p);
+    }
+  }
+
+  if(frac >= 1) arrive();
+}
+
+function stopTrip(){
+  if(!TRIP.active && !STATE.navigating && !STATE.arrived) return;
+  TRIP.active = false;
+  STATE.navigating = false;
+  STATE.tripping = false;
+  STATE.arrived = false;
+  panel.classList.remove("navmode");
+  panel.classList.remove("arrivedmode");
+  routelayer.classList.remove("navigating");
+  tripview.classList.remove("show");
+  tripview.classList.remove("arrived");
+  arrivecard.classList.remove("show");
+  planview.style.display = "";
+  hideTurnCard();
+  eventcard.classList.remove("show");
+  navrem.style.opacity = "0";
+  navdone.style.opacity = "0";
+  pbar.style.width = "0%";
+  document.getElementById("tripEta").textContent = "0%";
+  TRIP.progress = 0;
+  document.getElementById("navArrow").textContent = "↑";
+  document.getElementById("navArrow").style.transform = "rotate(0deg)";
+  updateShipIdle();
+  speak("导航已结束", "可重新选择航线或载具");
+}
+
+function arrive(){
+  if(!TRIP.active) return;
+  TRIP.active = false;
+  STATE.navigating = false;
+  STATE.tripping = false;
+  STATE.arrived = true;
+  TRIP.progress = 1;
+  const r = TRIP.route;
+  const dest = STATION_BY_ID[STATE.to];
+  setShipPose(1);
+  updateNavPaths(1);
+  updateNavHUD(1);
+  hideTurnCard();
+  eventcard.classList.remove("show");
+  routelayer.classList.remove("navigating");
+  navdone.style.opacity = "0";
+  panel.classList.remove("navmode");
+  panel.classList.add("arrivedmode");
+  tripview.classList.add("arrived");
+
+  document.getElementById("arriveName").textContent = dest ? dest.name : "目的地";
+  document.getElementById("settleTime").textContent = fmtClock(TRIP.elapsed);
+  document.getElementById("settleEvents").textContent = String(TRIP.eventCount);
+  document.getElementById("settleDist").textContent = r.distance + " 光年";
+  document.getElementById("arriveSub").textContent =
+    "全程 " + r.distance + " 光年 · 演绎用时 " + r.time.toFixed(1) + " 标准时 · 航道事件 " + TRIP.eventCount + " 次";
+  arrivecard.classList.add("show");
+  const veh = VEHICLES.find(v => v.id === STATE.vehicle);
+  document.getElementById("tripLabel").textContent = "已抵达 · " + veh.name;
+  document.getElementById("navInstr").textContent = "已抵达目的地";
+  document.getElementById("navSub").textContent = "本次航行顺利结束 · 感谢乘坐银轨导航";
+  document.getElementById("navArrow").style.transform = "rotate(0deg)";
+  document.getElementById("navArrow").textContent = "✦";
+  playArrivalFX(dest);
+  speak("已抵达 " + (dest ? dest.name : "目的地"), "本次航行顺利结束");
+}
+
+function playArrivalFX(dest){
+  arrivefx.innerHTML = "";
+  const flash = document.createElement("div");
+  flash.className = "arrive-flash";
+  arrivefx.appendChild(flash);
+  const ring1 = document.createElement("div");
+  ring1.className = "arrive-ring";
+  const ring2 = document.createElement("div");
+  ring2.className = "arrive-ring d2";
+  arrivefx.appendChild(ring1);
+  arrivefx.appendChild(ring2);
+  const badge = document.createElement("div");
+  badge.className = "arrive-badge";
+  badge.innerHTML = "<small>银 轨 导 航</small><b>已抵达</b><span>" + (dest ? dest.name : "目的地") + "</span>";
+  arrivefx.appendChild(badge);
+  const colors = ["#f5c76a", "#4a6cf7", "#7ee0c3", "#ffffff"];
+  for(let i = 0; i < 20; i++){
+    const sp = document.createElement("span");
+    sp.className = "spark";
+    const ang = Math.random() * Math.PI * 2;
+    const dis = 60 + Math.random() * 150;
+    sp.style.setProperty("--dx", Math.cos(ang) * dis + "px");
+    sp.style.setProperty("--dy", Math.sin(ang) * dis + "px");
+    sp.style.background = colors[i % colors.length];
+    sp.style.animationDelay = (Math.random() * .28) + "s";
+    arrivefx.appendChild(sp);
+  }
+  arrivefx.classList.add("show");
+  clearTimeout(playArrivalFX._t);
+  playArrivalFX._t = setTimeout(() => {
+    arrivefx.classList.remove("show");
+    arrivefx.innerHTML = "";
+  }, 2600);
+}
+
+/* ================= 跟随镜头 ================= */
+function updateCamera(dt){
+  let ts = 1, tx = 0, ty = 0;
+  if((STATE.navigating || STATE.arrived) && TRIP.shipPx && MAPW > 0){
+    ts = clamp(MAPW / 390 * 1.38, 1.24, 1.6);
+    const focusX = MAPW * 0.5;
+    const focusY = Math.max(130, (MAPH - (TRIP.focusH || 190)) * 0.54);
+    tx = focusX - TRIP.shipPx.x * ts;
+    ty = focusY - TRIP.shipPx.y * ts;
+    const minX = MAPW - MAPW * ts - MAPW * 0.2;
+    const minY = MAPH - MAPH * ts - MAPH * 0.2;
+    tx = clamp(tx, minX, MAPW * 0.45);
+    ty = clamp(ty, minY, MAPH * 0.5);
+  }
+  const k = Math.min(1, Math.max(0.02, dt * 4.2));
+  CAM.x += (tx - CAM.x) * k;
+  CAM.y += (ty - CAM.y) * k;
+  CAM.s += (ts - CAM.s) * k;
+  world.style.transform = "translate3d(" + CAM.x.toFixed(2) + "px," + CAM.y.toFixed(2) + "px,0) scale(" + CAM.s.toFixed(4) + ")";
+}
+
+/* ================= 布局 / 重绘 ================= */
+function layoutWorld(){
+  measureMap();
+  renderRoutePaths(false);
+  if(TRIP.active || STATE.arrived){
+    const r = TRIP.route;
+    if(r && r.el){
+      TRIP.pathLen = r.el.getTotalLength();
+      r.pathLen = TRIP.pathLen;
+      TRIP.d = r.el.getAttribute("d") || "";
+      navdone.setAttribute("d", TRIP.d);
+      navrem.setAttribute("d", TRIP.d);
+      navrem.style.strokeDasharray = TRIP.pathLen + " " + TRIP.pathLen;
+      updateNavPaths(TRIP.progress || 0);
+      setShipPose(TRIP.progress || 0);
+    }
+  }else{
+    updateShipIdle();
+  }
+}
+
+/* ================= 站点列表浮层 ================= */
+function renderStationList(q){
+  const kw = (q || "").trim().toLowerCase();
+  const rows = STATIONS.filter(s => {
+    if(!kw) return true;
+    return (s.name + s.short + s.sub).toLowerCase().indexOf(kw) >= 0;
+  });
+  stcount.textContent = rows.length + " / " + STATIONS.length + " 航点";
+  if(!rows.length){
+    stlist.innerHTML = '<div class="stempty">星图中没有匹配的航点</div>';
+    return;
+  }
+  stlist.innerHTML = rows.map(s => (
+    '<button class="stitem' + (s.hub ? ' hub' : '') + '" data-id="' + s.id + '">'
+    + '<span class="sdot"></span><span class="sname">' + s.name + '</span><span class="ssub">' + s.sub + '</span>'
+    + '</button>'
+  )).join("");
+  stlist.querySelectorAll(".stitem").forEach(b => {
+    b.onclick = () => {
+      const id = b.dataset.id;
+      sheet.classList.remove("open");
+      if(STATE.navigating || STATE.arrived){
+        speak("导航进行中", "请先结束导航再更改目的地");
+        return;
+      }
+      if(id === STATE.from){
+        speak("已在起点", "请选择其他航点作为目的地");
+        return;
+      }
+      STATE.to = id;
+      toSel.value = id;
+      markSelected();
+      refreshPlan();
+    };
+  });
+}
+
+/* ================= 事件绑定 / 启动 ================= */
+gobtn.onclick = startNavigation;
+document.getElementById("stopBtn").onclick = stopTrip;
+document.getElementById("againBtn").onclick = () => {
+  const prevTo = STATE.to;
+  STATE.navigating = false;
+  STATE.arrived = false;
+  STATE.tripping = false;
+  TRIP.active = false;
+  tripview.classList.remove("show");
+  tripview.classList.remove("arrived");
+  arrivecard.classList.remove("show");
+  planview.style.display = "";
+  panel.classList.remove("navmode");
+  panel.classList.remove("arrivedmode");
+  routelayer.classList.remove("navigating");
+  hideTurnCard();
+  eventcard.classList.remove("show");
+  navdone.style.opacity = "0";
+  navrem.style.opacity = "0";
+  pbar.style.width = "0%";
+  document.getElementById("tripEta").textContent = "0%";
+  TRIP.progress = 0;
+  document.getElementById("navArrow").textContent = "↑";
+  if(prevTo && STATION_BY_ID[prevTo]){
+    STATE.from = prevTo;
+    fromSel.value = prevTo;
+  }
+  STATE.to = "";
+  toSel.value = "";
+  refreshPlan();
+  speak("已返回航线规划", "当前起点 " + STATION_BY_ID[STATE.from].short);
+};
+
+speedBtn.onclick = () => {
+  if(!TRIP.active) return;
+  TRIP.userSpeed = TRIP.userSpeed === 1 ? 2 : (TRIP.userSpeed === 2 ? 4 : 1);
+  speedBtn.textContent = TRIP.userSpeed + "×";
+  speak("导航倍速 " + TRIP.userSpeed + "×", "星轨推进速度已调整");
+};
+
+document.getElementById("searchbtn").onclick = () => {
+  stsearch.value = "";
+  renderStationList("");
+  sheet.classList.add("open");
+};
+stsearch.oninput = () => renderStationList(stsearch.value);
+sheet.onclick = e => { if(e.target === sheet) sheet.classList.remove("open"); };
+
+let resizeTimer = null;
+addEventListener("resize", () => {
+  buildStars();
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(layoutWorld, 120);
+});
+
+let lastFrame = performance.now();
+function masterLoop(now){
+  const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+  lastFrame = now;
+  if(TRIP.active) navTick(dt, now);
+  updateCamera(dt);
+  requestAnimationFrame(masterLoop);
+}
+
+function boot(){
+  measureMap();
+  buildGraph();
+  buildStars();
+  renderNodes();
+  initSelects();
+  refreshPlan();
+  markSelected();
+  layoutWorld();
+  requestAnimationFrame(() => panel.classList.remove("hidden"));
+  requestAnimationFrame(masterLoop);
+}
+
+if(document.readyState === "loading"){
+  document.addEventListener("DOMContentLoaded", boot);
+}else{
+  boot();
+}
+</script>
+</body>
+</html>
