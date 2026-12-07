@@ -36,7 +36,7 @@ button,select,input{font-family:inherit}
 #searchbtn:active{background:#1b2440}
 #searchbtn svg{flex:none}
 /* ============ 地图区 ============ */
-#mapwrap{position:absolute; inset:56px 0 0 0; overflow:hidden; touch-action:none; overscroll-behavior:none; cursor:grab}
+#mapwrap{position:absolute; inset:0; overflow:hidden; touch-action:none; overscroll-behavior:none; cursor:grab}
 #mapwrap.dragging{cursor:grabbing}
 #mapwrap:focus-visible{outline:2px solid var(--blue); outline-offset:-2px}
 #starmap{position:absolute; inset:0; width:100%; height:100%}
@@ -464,28 +464,18 @@ body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
 #panel.navmode #dockbar, #panel.arrivedmode #dockbar, #panel.collapsed #dockbar{display:none}
 #planview{padding-bottom:6px}
 /* v2.4.3 高德式顶卡：OD 选择+交通方式上浮，底卡只留方案与出发 */
-#topcluster{position:fixed; left:8px; right:8px; top:64px; z-index:29; display:flex; flex-direction:column; gap:6px; transition:opacity .3s var(--ease), transform .3s var(--ease)}
+#topcluster{position:fixed; left:8px; right:8px; top:10px; z-index:29; display:flex; flex-direction:column; gap:6px; transition:opacity .3s var(--ease), transform .3s var(--ease)}
 body.navon #topcluster{opacity:0; transform:translateY(-10px); pointer-events:none}
 #topodcard{background:rgba(13,18,36,.92); border:1px solid var(--line); border-radius:14px; padding:10px 12px 8px; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:0 8px 24px rgba(0,0,0,.4)}
 #topodcard .odrow{margin-bottom:6px}
 #topodcard #vehicletabs{margin-bottom:0}
 #topnotice{position:static}
+.odbrand{display:flex; align-items:center; gap:7px; margin-bottom:8px; font-size:13.5px; font-weight:700; letter-spacing:.5px}
+.odbrand small{color:var(--gold); font-size:9.5px; font-weight:500; margin-left:5px; letter-spacing:1.8px}
+.odbrand svg{flex:none}
 </style>
 </head>
 <body>
-
-<header id="topbar">
-  <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-    <circle cx="16" cy="16" r="13" fill="none" stroke="#f5c76a" stroke-width="2"/>
-    <path d="M6 20 Q16 8 26 14" fill="none" stroke="#4a6cf7" stroke-width="2.5" stroke-linecap="round"/>
-    <circle cx="16" cy="16" r="4" fill="#f5c76a"/>
-  </svg>
-  <div class="brand">银轨导航<small>星穹航线</small></div>
-  <button id="searchbtn" aria-label="选择站点">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9aa5c0" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-    站点列表
-  </button>
-</header>
 
 <div id="topcluster">
   <div id="topnotice" role="note">
@@ -493,6 +483,14 @@ body.navon #topcluster{opacity:0; transform:translateY(-10px); pointer-events:no
     <span>跃迁提示：排排坐，莫站立，瓦普跳跃要小心。 —— 帕姆</span>
   </div>
   <div id="topodcard">
+    <div class="odbrand">
+      <svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="13" fill="none" stroke="#f5c76a" stroke-width="2.5"/>
+        <path d="M6 20 Q16 8 26 14" fill="none" stroke="#4a6cf7" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="16" cy="16" r="4" fill="#f5c76a"/>
+      </svg>
+      <span>银轨导航<small>星穹航线</small></span>
+    </div>
     <div class="odrow">
       <div class="odrail">
         <div class="raildots" aria-hidden="true">
@@ -1914,7 +1912,7 @@ document.getElementById("dockVoice").onclick = () => {
   speak("航线已锁定：" + r.name + "，用时 " + r.time.toFixed(1) + " 标准时，航程 " + r.distance + " 光年",
         (t ? "终点 " + t.short + " · " : "") + "车费约 " + fmtCredits(routeFare(r, veh)) + " 信用点");
 };
-document.getElementById("dockStations").onclick = document.getElementById("searchbtn").onclick;
+document.getElementById("dockStations").onclick = openStationList;
 gobtn.onclick = startNavigation;
 document.getElementById("stopBtn").onclick = stopTrip;
 document.getElementById("againBtn").onclick = () => {
@@ -1957,11 +1955,11 @@ speedBtn.onclick = () => {
   speak("导航倍速 " + TRIP.userSpeed + "×", "星轨推进速度已调整");
 };
 
-document.getElementById("searchbtn").onclick = () => {
+function openStationList(){
   stsearch.value = "";
   renderStationList("");
   sheet.classList.add("open");
-};
+}
 stsearch.oninput = () => renderStationList(stsearch.value);
 sheet.onclick = e => { if(e.target === sheet) sheet.classList.remove("open"); };
 
