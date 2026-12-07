@@ -165,7 +165,6 @@ button,select,input{font-family:inherit}
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
   font-size:10px; transition:all .25s var(--ease); padding:5px 3px;
 }
-.vtab svg{width:19px;height:19px}
 .vtab .vname{font-size:12px; font-weight:600; color:var(--ink)}
 .vtab .veta{font-size:9.5px}
 .vtab.on{border-color:var(--blue); background:rgba(74,108,247,.14); color:var(--blue2)}
@@ -373,12 +372,6 @@ button,select,input{font-family:inherit}
   font-size:10px; color:var(--ink2);
 }
 .rofare b{font-size:13.5px; color:var(--gold); font-variant-numeric:tabular-nums; margin-right:1px}
-#riskbar{
-  margin:0 0 6px; padding:7px 11px; border-radius:9px; font-size:11px; line-height:1.4;
-  background:rgba(74,108,247,.10); border:1px solid rgba(74,108,247,.25); color:#9db4ff;
-}
-#riskbar.warn{background:rgba(255,86,86,.12); border-color:rgba(255,86,86,.30); color:#ffb0b0}
-#riskbar.scenic{background:rgba(245,199,106,.10); border-color:rgba(245,199,106,.30); color:var(--gold)}
 #gobtn{letter-spacing:1px; font-size:15.5px}
 @media (max-width:640px){
   #panel{max-height:60vh}
@@ -427,12 +420,6 @@ body.navon #topnotice{opacity:0; transform:translateY(-10px); pointer-events:non
   transition:transform .25s var(--ease), color .2s, border-color .2s;
 }
 #swapbtn:active{transform:rotate(180deg); color:var(--gold); border-color:rgba(245,199,106,.4)}
-#odsummary{display:flex; align-items:baseline; gap:7px; margin:0 0 8px; min-height:26px}
-#odsummary[hidden]{display:none}
-#odsTime{font-size:24px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; letter-spacing:.3px}
-#odsummary small{font-size:10px; color:var(--ink2); margin-right:6px}
-#odsDist{font-size:12.5px; font-weight:600; color:var(--ink2)}
-#odsMeta{margin-left:auto; font-size:10.5px; color:#5d688a}
 #mapwrap{transition:inset .35s var(--ease)}
 body.navon #mapwrap{inset:0 0 0 0}
 #topbar{transition:transform .35s var(--ease), opacity .3s var(--ease)}
@@ -471,10 +458,9 @@ body.navon #topcluster{opacity:0; transform:translateY(-10px); pointer-events:no
 #topodcard #vehicletabs{margin-bottom:0}
 #topnotice{position:static}
 #topodcard #topnotice{margin-top:8px}
-/* v2.4.5 载具卡缩号 + 品牌水印 */
-.vtab{min-height:40px; padding:4px 3px; gap:1px; border-radius:9px}
-.vtab svg{width:15px; height:15px}
-.vtab .vname{font-size:11px}
+/* v2.4.6 载具两行浓缩 */
+.vtab{min-height:34px; padding:3px 4px; gap:1px; border-radius:8px}
+.vtab .vname{font-size:11.5px}
 .vtab .veta{font-size:8.5px}
 #brandmark{
   position:fixed; left:12px; z-index:24; pointer-events:none; opacity:.5;
@@ -548,14 +534,6 @@ body.navon #topcluster{opacity:0; transform:translateY(-10px); pointer-events:no
   <div id="panelbody">
   <!-- 规划视图 -->
   <div id="planview">
-    <div id="odsummary" hidden>
-      <b id="odsTime">0.0</b><small>标准时</small>
-      <span id="odsDist">0 光年</span>
-      <span id="odsMeta"></span>
-    </div>
-
-    <div id="riskbar" role="note" hidden></div>
-
     <div id="routes" aria-label="备选航线"></div>
 
     <p class="disclaimer">距离与航速为设定演绎 · 星图编号与航程为设定演绎，星系名称取自游戏内公开设定。线路实际以星穹列车时刻表为准。</p>
@@ -990,16 +968,7 @@ function updateRouteTimes(){
   const veh = VEHICLES.find(v => v.id === STATE.vehicle);
   STATE.routes.forEach(r => { r.time = routeTime(r, veh); });
 }
-/* 高德式风险提示条 + 车费联动 */
-function updateRiskbar(){
-  const bar = document.getElementById("riskbar");
-  const r = STATE.routes[STATE.selected];
-  if(!r){ bar.hidden = true; return; }
-  bar.hidden = false;
-  if(r.risk > 0.15){ bar.className = "warn"; bar.textContent = "⚠ 前方航道乱流较多 · 请系好安全带，注意颠簸"; }
-  else if(r.scenic > 0.5){ bar.className = "scenic"; bar.textContent = "✦ 观景航线 · 沿途星海景观，慢一点也值得"; }
-  else { bar.className = ""; bar.textContent = "航道状态良好 · 放心出发"; }
-}
+/* 车费联动 */
 function updateFareUI(){
   if(!STATE.routes.length) return;
   const veh = VEHICLES.find(v => v.id === STATE.vehicle);
@@ -1151,7 +1120,7 @@ function renderRoutes(){
     if(STATE.from && STATE.to && STATE.from === STATE.to) msg = "起点与终点相同，请选择其他目的地";
     routesEl.innerHTML = '<div class="emptyroute">' + msg + '</div>';
     markSelected();
-    updateOdSummary();
+    updateFareUI();
     return;
   }
   const veh = VEHICLES.find(v => v.id === STATE.vehicle);
@@ -1167,19 +1136,7 @@ function renderRoutes(){
     b.onclick = () => selectRoute(parseInt(b.dataset.i, 10));
   });
   markSelected();
-  updateRiskbar();
   updateFareUI();
-  updateOdSummary();
-}
-
-function updateOdSummary(){
-  const el = document.getElementById("odsummary");
-  const r = STATE.routes[STATE.selected];
-  if(!r){ el.hidden = true; return; }
-  el.hidden = false;
-  document.getElementById("odsTime").textContent = r.time.toFixed(1);
-  document.getElementById("odsDist").textContent = r.distance + " 光年";
-  document.getElementById("odsMeta").textContent = (r.nodes.length - 1) + " 航段";
 }
 
 function setNavChrome(on){
@@ -1204,8 +1161,7 @@ function renderVehicles(){
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", v.id === STATE.vehicle ? "true" : "false");
     const eta = r ? ("约 " + routeTime(r, v).toFixed(1) + " 标准时") : v.eta;
-    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="' + v.icon + '"/></svg>'
-      + '<span class="vname">' + v.name + '</span><span class="veta">' + eta + '</span>';
+    b.innerHTML = '<span class="vname">' + v.name + '</span><span class="veta">' + eta + '</span>';
     b.onclick = () => {
       STATE.vehicle = v.id;
       updateRouteTimes();
@@ -1241,7 +1197,6 @@ function refreshPlan(){
   renderVehicles();
   gobtn.disabled = STATE.routes.length === 0;
   gobtn.textContent = STATE.routes.length ? "开始导航" : "无可用航线";
-  updateRiskbar();
   updateFareUI();
   updateShipIdle();
 }
