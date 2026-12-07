@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="v2.4.9">
+<meta name="app-version" content="v2.4.10">
 <meta name="theme-color" content="#0a0e1a">
 <title>银轨导航 · 星穹航线</title>
 <style>
@@ -604,7 +604,7 @@ body.navon #topcluster{opacity:0; transform:translateY(-10px); pointer-events:no
   </div>
 </section>
 
-<div id="brandmark" title="v2.4.9" aria-hidden="true">
+<div id="brandmark" title="v2.4.10" aria-hidden="true">
   <svg width="14" height="14" viewBox="0 0 32 32">
     <circle cx="16" cy="16" r="13" fill="none" stroke="#f5c76a" stroke-width="2.5"/>
     <path d="M6 20 Q16 8 26 14" fill="none" stroke="#4a6cf7" stroke-width="3" stroke-linecap="round"/>
@@ -1191,12 +1191,21 @@ function setNavChrome(on){
 }
 
 /* v2.4.9 右下角浮钮：重对准 / 定位（高德式） */
+let _mapBtnTop = null;
 function posMapBtns(){
   const el = document.getElementById("mapbtns");
-  if(!el) return;
+  if(!el) return false;
   const pc = panel.getBoundingClientRect();
-  el.style.top = Math.max(120, pc.top - el.offsetHeight - 12) + "px";
+  const h = el.offsetHeight || 98;
+  const t = Math.max(120, pc.top - h - 12);
+  if(Math.abs(t - (_mapBtnTop || -999)) > 0.5){
+    _mapBtnTop = t;
+    el.style.top = t + "px";
+    return true;
+  }
+  return false;
 }
+let mapBtnTick = 0;
 function bindMapBtns(){
   const refit = document.getElementById("btnRefit");
   const loc = document.getElementById("btnLoc");
@@ -2033,6 +2042,7 @@ function masterLoop(now){
   lastFrame = now;
   if(TRIP.active) navTick(dt, now);
   updateCamera(dt);
+  if(++mapBtnTick % 30 === 0) posMapBtns();
   requestAnimationFrame(masterLoop);
 }
 
@@ -2049,6 +2059,8 @@ function boot(){
   requestAnimationFrame(masterLoop);
   bindMapBtns();
   posMapBtns();
+  setTimeout(posMapBtns, 90);
+  setTimeout(posMapBtns, 450);
   setTimeout(placeBrandmark, 60);
   setTimeout(placeBrandmark, 420);
 }
