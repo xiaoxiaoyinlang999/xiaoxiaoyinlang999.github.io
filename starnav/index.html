@@ -449,6 +449,12 @@ body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
 #panel.collapsed .grab, #panel.collapsed #planview, #panel.collapsed #tripview{display:none}
 #panel.collapsed{max-height:64px; overflow:hidden}
 #mbText{flex:1; min-width:0; font-size:13px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+/* v2.4.2 底栏分层：内容区滚动 + 按钮独立 Dock，互不遮挡 */
+#panel{display:flex; flex-direction:column; overflow:hidden}
+#panelbody{flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch}
+#gobtn{position:static; flex:none; margin-top:7px; box-shadow:0 4px 14px rgba(74,108,247,.30)}
+#panel.navmode #gobtn, #panel.arrivedmode #gobtn, #panel.collapsed #gobtn{display:none}
+#planview{padding-bottom:6px}
 </style>
 </head>
 <body>
@@ -498,6 +504,7 @@ body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
   </button>
   <div class="grab"></div>
 
+  <div id="panelbody">
   <!-- 规划视图 -->
   <div id="planview">
     <div class="odrow">
@@ -534,7 +541,6 @@ body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
     <p class="disclaimer">距离与航速为设定演绎 · 星图编号与航程为设定演绎，星系名称取自游戏内公开设定。线路实际以星穹列车时刻表为准。</p>
 
     <div id="vehicletabs" role="tablist" aria-label="乘坐方式"></div>
-    <button id="gobtn" disabled>选择目的地</button>
   </div>
 
   <!-- 导航视图 -->
@@ -573,6 +579,9 @@ body.navon #topbar{transform:translateY(-100%); opacity:0; pointer-events:none}
       <button id="againBtn">再规划一段</button>
     </div>
   </div>
+  </div>
+
+  <button id="gobtn" disabled>选择目的地</button>
 </section>
 
 <!-- 语音播报条 -->
