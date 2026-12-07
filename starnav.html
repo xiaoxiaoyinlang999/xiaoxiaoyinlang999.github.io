@@ -405,7 +405,7 @@ button,select,input{font-family:inherit}
 
     <div id="routes" aria-label="备选航线"></div>
 
-    <p class="disclaimer">距离为设定演绎 · 星图编号与航程为设定演绎，星系名称取自游戏内公开设定。线路实际以星穹列车时刻表为准。</p>
+    <p class="disclaimer">距离与航速为设定演绎 · 星图编号与航程为设定演绎，星系名称取自游戏内公开设定。线路实际以星穹列车时刻表为准。</p>
 
     <div id="vehicletabs" role="tablist" aria-label="乘坐方式"></div>
     <button id="gobtn" disabled>选择目的地</button>
@@ -487,26 +487,30 @@ button,select,input{font-family:inherit}
    ===================================================================== */
 
 /* ================= 数据层 ================= */
-/* 星系名称取自游戏内公开设定；坐标/距离为界面演绎，页面已标注 */
+/* 星系名称取自游戏内公开设定；坐标/距离/航速为界面演绎，页面已标注 */
 const STATIONS = [
   {id:"herta",     name:"空间站「黑塔」",          short:"黑塔空间站",      sub:"主控舱段",       x:15, y:8,  hub:true},
   {id:"herta_hall",name:"空间站「站厅」",          short:"空间站站厅",      sub:"星轨换乘层",     x:30, y:18, hub:false},
   {id:"jarilo",    name:"雅利洛-VI",               short:"雅利洛-VI",       sub:"贝洛伯格",       x:14, y:30, hub:true},
   {id:"snow",      name:"贝洛伯格·大矿区",         short:"贝洛伯格大矿区",  sub:"雅利洛-VI 旧城区",x:26, y:34, hub:false},
   {id:"luofu",     name:"仙舟「罗浮」·流云渡",      short:"流云渡",          sub:"星槎渡口",       x:44, y:7,  hub:true},
-  {id:"luofu_hall",name:"仙舟「罗浮」·星槎海",      short:"星槎海",          sub:"罗浮中枢",       x:59, y:17, hub:false},
+  {id:"yaoqing",   name:"仙舟「曜青」",            short:"曜青",            sub:"飞霄将军旗舰",   x:50, y:3,  hub:true},
+  {id:"luofu_hall",name:"仙舟「罗浮」·星槎海",      short:"星槎海",          sub:"罗浮中枢",       x:52, y:12, hub:false},
   {id:"penacony",  name:"匹诺康尼「黄金的时刻」",    short:"黄金的时刻",      sub:"盛会之星",       x:76, y:9,  hub:true},
   {id:"dream",     name:"匹诺康尼「筑梦边境」",      short:"筑梦边境",        sub:"梦境浅层",       x:81, y:26, hub:false},
-  {id:"amphoreus", name:"翁法罗斯「晨昏之眼」",      short:"晨昏之眼",        sub:"泰坦回廊",       x:63, y:35, hub:true},
-  {id:"amph_gate", name:"翁法罗斯「神悟树庭」",      short:"神悟树庭",        sub:"黄金裔圣所",     x:47, y:40, hub:false}
+  {id:"starcity",  name:"千星城",                  short:"千星城",          sub:"群星之城",       x:79, y:36, hub:true},
+  {id:"erpark",    name:"二相乐园",                short:"二相乐园",        sub:"星海乐园",       x:70, y:42, hub:true},
+  {id:"amphoreus", name:"翁法罗斯「晨昏之眼」",      short:"晨昏之眼",        sub:"泰坦回廊",       x:84, y:48, hub:true},
+  {id:"amph_gate", name:"翁法罗斯「神悟树庭」",      short:"神悟树庭",        sub:"黄金裔圣所",     x:72, y:52, hub:false}
 ];
 const STATION_BY_ID = {};
 STATIONS.forEach(s => { STATION_BY_ID[s.id] = s; });
 
+/* 载具航速：星穹列车沿星轨跃迁，设定内为跨星系最快；星槎轻巧但只宜短程摆渡 */
 const VEHICLES = [
-  {id:"train",   name:"星穹列车", eta:"标准速度", spd:1.0, icon:"M3 17h18M6 17V9a3 3 0 013-3h6a3 3 0 013 3v8M8 21h2m4 0h2"},
-  {id:"starboat",name:"仙舟星槎", eta:"轻快灵活", spd:1.6, icon:"M4 15c4 3 12 3 16 0M12 15V5l4 6h-8z"},
-  {id:"warp",    name:"跃迁快线", eta:"曲率航行", spd:3.2, icon:"M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"}
+  {id:"train",   name:"星穹列车", eta:"星轨跃迁", spd:3.2, icon:"M3 17h18M6 17V9a3 3 0 013-3h6a3 3 0 013 3v8M8 21h2m4 0h2"},
+  {id:"starboat",name:"仙舟星槎", eta:"轻快·短程摆渡", spd:1.2, icon:"M4 15c4 3 12 3 16 0M12 15V5l4 6h-8z"},
+  {id:"warp",    name:"跃迁快线", eta:"曲率巡航", spd:2.0, icon:"M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"}
 ];
 
 /* 星域航路：risk 乱流风险，scenic 观景权重（0~1，设定演绎） */
@@ -524,6 +528,8 @@ const EDGE_DEFS = [
   ["snow","amph_gate",0.24,0.55],
   ["snow","luofu_hall",0.16,0.40],
   ["luofu","luofu_hall",0.03,0.35],
+  ["luofu","yaoqing",0.05,0.30],
+  ["luofu_hall","yaoqing",0.06,0.25],
   ["luofu","penacony",0.14,0.50],
   ["luofu","amphoreus",0.18,0.60],
   ["luofu_hall","penacony",0.07,0.45],
@@ -533,7 +539,13 @@ const EDGE_DEFS = [
   ["penacony","amphoreus",0.20,0.65],
   ["dream","amphoreus",0.10,0.70],
   ["dream","amph_gate",0.18,0.55],
-  ["amphoreus","amph_gate",0.07,0.65]
+  ["amphoreus","amph_gate",0.07,0.65],
+  ["penacony","erpark",0.14,0.60],
+  ["penacony","starcity",0.16,0.50],
+  ["dream","erpark",0.15,0.60],
+  ["erpark","starcity",0.12,0.55],
+  ["erpark","amphoreus",0.16,0.65],
+  ["starcity","amphoreus",0.18,0.60]
 ];
 
 const STATE = {
