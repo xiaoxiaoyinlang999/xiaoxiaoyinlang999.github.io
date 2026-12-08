@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="v2.4.10">
+<meta name="app-version" content="v2.4.11">
 <meta name="theme-color" content="#0a0e1a">
 <title>银轨导航 · 星穹航线</title>
 <style>
@@ -398,6 +398,21 @@ button,select,input{font-family:inherit}
   #voicebar.show{transform:translate(-50%,0)}
   #turncard{max-width:396px; left:50%; right:auto; width:396px; transform:translate(-50%,10px)}
   #turncard.show{transform:translate(-50%,0)}
+}
+/* ===== v2.4.11 桌面端适配 ===== */
+@media (min-width:900px){
+  #topnotice{max-width:560px; left:50%; right:auto; transform:translateX(-50%)}
+  body.navon #topnotice{transform:translate(-50%,-10px)}
+  .node .nname{font-size:12px; max-width:190px}
+  .node .nbadge{font-size:10px}
+}
+@media (hover:hover) and (pointer:fine){
+  .node:hover .dot{transform:scale(1.3); border-color:rgba(107,140,255,.7); box-shadow:0 0 10px rgba(107,140,255,.4)}
+  .node:hover .nname{color:var(--ink)}
+  #searchbtn:hover{background:#1b2440; color:var(--ink)}
+  #mapbtns button:hover{background:rgba(24,32,58,.92); border-color:rgba(255,255,255,.24)}
+  .routeopt:hover{border-color:rgba(107,140,255,.5); background:linear-gradient(155deg,rgba(74,108,247,.08),#182142)}
+  #gobtn:hover:not(:disabled){filter:brightness(1.12)}
 }
 /* ===== v2.4 高德对标：顶部提示条 / 双点连线 / 时长大字 / 导航态全屏 ===== */
 #topnotice{
@@ -804,7 +819,7 @@ function fitRouteToView(route){
   const topH = tc ? Math.max(96, tc.getBoundingClientRect().bottom + 8) : 175;
   const pt = pc.top;
   const botH = (pt >= MAPH) ? MAPH * 0.42 : Math.max(96, MAPH - pt + 10);
-  const availW = Math.max(120, MAPW * 0.72);
+  const availW = Math.max(120, MAPW * (MAPW >= 900 ? 0.6 : 0.72)); // v2.4.11 宽屏下别占满，留呼吸感
   const availH = Math.max(110, MAPH - topH - botH);
   const s = clamp(Math.min(availW / bw, availH / bh), 0.85, 4.2);
   FIT = {s, cx:(x0 + x1) / 2, cy:(y0 + y1) / 2, top:topH, bot:botH};
@@ -1806,6 +1821,8 @@ function gestureEnd(e){
   }else if(ptrs.size === 0){
     gesturing = false; panLast = null; pinchBase = null;
     mapwrap.classList.remove("dragging");
+    // v2.4.11 纯点击（未拖拽）视同「想停住」：取消相机自动回拉，防止松手后地图自己动
+    if(!dragMoved) FIT = null;
     if(!(STATE.navigating || STATE.arrived) && Math.hypot(inertiaV.x, inertiaV.y) > 120){
       inertiaT = performance.now();
       inertiaRAF = requestAnimationFrame(inertiaStep);
@@ -1836,6 +1853,7 @@ mapwrap.addEventListener("keydown", e => {
     e.preventDefault();
     lastGestureAt = performance.now();
     clampPan();
+    FIT = null; // v2.4.11 键盘平移同样取消相机回拉，否则会被 FIT 拉回原地
   }
 });
 mapwrap.addEventListener("click", e => {
