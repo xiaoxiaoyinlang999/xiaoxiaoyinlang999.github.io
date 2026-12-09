@@ -142,6 +142,49 @@ button,select,input{font-family:inherit}
   pointer-events:none; color:var(--ink2); transition:color .18s var(--ease);
 }
 .odfield:hover .chev{color:var(--ink)}
+/* ===== 下拉弹层增强（appearance:base-select 渐进增强, Chromium 135+；旧浏览器回退原生弹层） ===== */
+@supports selector(select::picker(select)){
+  #fromSel, #toSel,
+  #fromSel::picker(select), #toSel::picker(select){ appearance: base-select; }
+  #fromSel:open::picker(select), #toSel:open::picker(select){
+    display: flex; flex-direction: column; gap: 2px;
+    margin-top: 8px; padding: 6px; max-height: 300px; overflow-y: auto;
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 14px 36px rgba(0,0,0,.55);
+    animation: odPop .14s var(--ease);
+  }
+  #fromSel option, #toSel option{
+    position: relative; display: grid;
+    grid-template-columns: 1fr auto; grid-template-areas: "main hub" "sub hub";
+    column-gap: 10px; align-items: center;
+    min-height: 44px; padding: 7px 30px 7px 14px; border-radius: 10px;
+    cursor: pointer; color: var(--ink);
+    transition: background-color .12s var(--ease);
+  }
+  #fromSel option:hover, #toSel option:hover{ background: #1a2342; }
+  #fromSel option:checked, #toSel option:checked{
+    background: color-mix(in oklab, var(--blue) 16%, transparent);
+    font-weight: 700;
+  }
+  #fromSel option:checked::after, #toSel option:checked::after{
+    content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px;
+    border-radius: 2px; background: var(--gold);
+  }
+  #fromSel option::checkmark, #toSel option::checkmark{ display: none; }
+  #fromSel .omain, #toSel .omain{ grid-area: main; font-size: 14px; line-height: 1.25; }
+  #fromSel .osub, #toSel .osub{ grid-area: sub; font-size: 11px; color: var(--ink2); line-height: 1.2; margin-top: 1px; }
+  #fromSel .ohub, #toSel .ohub{
+    grid-area: hub; align-self: center; font-size: 10px; font-weight: 700; letter-spacing: .08em;
+    color: var(--gold); border: 1px solid color-mix(in oklab, var(--gold) 45%, transparent);
+    border-radius: 6px; padding: 2px 5px;
+  }
+  #fromSel selectedcontent, #toSel selectedcontent{
+    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #fromSel selectedcontent .osub, #toSel selectedcontent .osub,
+  #fromSel selectedcontent .ohub, #toSel selectedcontent .ohub{ display: none; }
+}
+@keyframes odPop{ from{ opacity:0; transform: scale(.97) translateY(-3px); } }
 /* 路线方案卡 */
 #routes{
   display:flex; gap:8px; overflow-x:auto; overflow-y:hidden; margin-bottom:6px;
@@ -1150,9 +1193,14 @@ function syncOd(){
   fromSel.classList.toggle("empty", !fromSel.value);
 }
 function initSelects(){
-  const opts = STATIONS.map(s => '<option value="' + s.id + '">' + s.name + '</option>').join("");
-  fromSel.innerHTML = opts;
-  toSel.innerHTML = '<option value="">选择目的地</option>' + opts;
+  const opts = STATIONS.map(s =>
+    '<option value="' + s.id + '">' + s.name +
+    (s.sub ? '<span class="osub">' + s.sub + '</span>' : '') +
+    (s.hub ? '<span class="ohub">枢纽</span>' : '') +
+    '</option>').join("");
+  const sc = '<selectedcontent></selectedcontent>';
+  fromSel.innerHTML = sc + opts;
+  toSel.innerHTML = sc + '<option value="">选择目的地</option>' + opts;
   fromSel.value = STATE.from;
   toSel.value = STATE.to;
   syncOd();
