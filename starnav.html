@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="v2.4.15">
+<meta name="app-version" content="v2.4.16">
 <meta name="theme-color" content="#0a0e1a">
 <title>银轨导航 · 星穹航线</title>
 <style>
@@ -137,59 +137,21 @@ button,select,input{font-family:inherit}
 }
 .odfield select.empty{color:var(--ink2); font-weight:400}
 .odfield select option{background:var(--card); color:var(--ink)}
+/* iOS 双箭头修复 v2.4.16: WebKit 对 select 的 appearance:none 不彻底(残留 picker indicator), base-select 路径下原生 ::picker-icon 与自绘 .chev 叠加 —— 两条路径统一干掉原生箭头 */
+.odfield select::-webkit-calendar-picker-indicator{display:none!important}
+.odfield select::picker-icon{display:none}
 .odfield .chev{
   position:absolute; right:10px; top:50%; transform:translateY(-50%);
   pointer-events:none; color:var(--ink2); transition:color .18s var(--ease);
 }
 .odfield:hover .chev{color:var(--ink)}
-/* ===== 下拉弹层增强（appearance:base-select 渐进增强, Chromium 135+；旧浏览器回退原生弹层） ===== */
-@supports selector(select::picker(select)){
-  #fromSel, #toSel,
-  #fromSel::picker(select), #toSel::picker(select){ appearance: base-select; }
-  #fromSel:open::picker(select), #toSel:open::picker(select){
-    display: flex; flex-direction: column; gap: 2px;
-    margin-top: 8px; padding: 6px; max-height: 300px; overflow-y: auto;
-    background: var(--bg2); border: 1px solid var(--line); border-radius: 14px;
-    box-shadow: 0 14px 36px rgba(0,0,0,.55);
-    animation: odPop .14s var(--ease);
-  }
-  #fromSel option, #toSel option{
-    position: relative; display: grid;
-    grid-template-columns: 1fr auto; grid-template-areas: "main hub" "sub hub";
-    column-gap: 10px; align-items: center;
-    min-height: 44px; padding: 7px 30px 7px 14px; border-radius: 10px;
-    cursor: pointer; color: var(--ink);
-    transition: background-color .12s var(--ease);
-  }
-  #fromSel option:hover, #toSel option:hover{ background: #1a2342; }
-  #fromSel option:checked, #toSel option:checked{
-    background: color-mix(in oklab, var(--blue) 16%, transparent);
-    font-weight: 700;
-  }
-  #fromSel option:checked::after, #toSel option:checked::after{
-    content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px;
-    border-radius: 2px; background: var(--gold);
-  }
-  #fromSel option::checkmark, #toSel option::checkmark{ display: none; }
-  #fromSel .omain, #toSel .omain{ grid-area: main; font-size: 14px; line-height: 1.25; }
-  #fromSel .osub, #toSel .osub{ grid-area: sub; font-size: 11px; color: var(--ink2); line-height: 1.2; margin-top: 1px; }
-  #fromSel .ohub, #toSel .ohub{
-    grid-area: hub; align-self: center; font-size: 10px; font-weight: 700; letter-spacing: .08em;
-    color: var(--gold); border: 1px solid color-mix(in oklab, var(--gold) 45%, transparent);
-    border-radius: 6px; padding: 2px 5px;
-  }
-  #fromSel selectedcontent, #toSel selectedcontent{
-    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  #fromSel selectedcontent .osub, #toSel selectedcontent .osub,
-  #fromSel selectedcontent .ohub, #toSel selectedcontent .ohub{ display: none; }
-}
 @keyframes odPop{ from{ opacity:0; transform: scale(.97) translateY(-3px); } }
-/* ===== 自定义下拉（JS 渐进替换：内核不支持 base-select 时启用；支持时走 CSS 路径零 JS） ===== */
+/* ===== 自定义下拉（v2.4.16 起全平台唯一路径：JS 按钮+浮层，视觉统一可控） ===== */
 .csel{flex:1;min-width:0;display:flex}
 .cselbtn{flex:1;min-width:0;height:100%;background:none;border:0;padding:0;color:var(--ink);font-size:14px;font-weight:500;outline:none;cursor:pointer;display:block;text-align:left}
 .cselbtn .omain{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cselbtn.empty{color:var(--ink2);font-weight:400}
+.csellist[hidden]{display:none}
 .csellist{position:fixed;z-index:60;display:flex;flex-direction:column;gap:2px;padding:6px;max-height:min(46vh,300px);overflow-y:auto;background:var(--bg2);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.55);animation:odPop .14s var(--ease)}
 .cseopt{position:relative;display:grid;grid-template-columns:1fr auto;grid-template-areas:"main hub" "sub hub";column-gap:10px;align-items:center;min-height:44px;padding:7px 30px 7px 14px;border-radius:10px;cursor:pointer;color:var(--ink);transition:background-color .12s var(--ease)}
 .cseopt:hover,.cseopt.hl{background:#1a2342}
@@ -481,6 +443,22 @@ button,select,input{font-family:inherit}
   #mapbtns button:hover{background:rgba(24,32,58,.92); border-color:rgba(255,255,255,.24)}
   .routeopt:hover{border-color:rgba(107,140,255,.5); background:linear-gradient(155deg,rgba(74,108,247,.08),#182142)}
   #gobtn:hover:not(:disabled){filter:brightness(1.12)}
+}
+/* ===== v2.4.16 桌面端重排（≥1024px）：地图全屏 + 右侧控制栏 ===== */
+@media (min-width:1024px){
+  #panel{
+    left:auto; right:16px; top:68px; bottom:16px; width:384px; max-width:384px;
+    max-height:none; transform:none; border-radius:18px;
+    box-shadow:0 14px 36px rgba(0,0,0,.45);
+  }
+  #panel.hidden{transform:translateX(110%)}
+  #voicebar{left:16px; right:auto; top:66px; max-width:360px; width:360px; transform:translateY(-6px)}
+  #voicebar.show{transform:none}
+  #turncard{left:16px; right:auto; bottom:120px; max-width:360px; width:360px; transform:translateY(10px)}
+  #turncard.show{transform:none}
+  #topnotice{right:auto; max-width:360px}
+  #mapbtns{right:auto}
+  .node .nname{font-size:13px; max-width:240px}
 }
 /* ===== v2.4 高德对标：顶部提示条 / 双点连线 / 时长大字 / 导航态全屏 ===== */
 #topnotice{
@@ -1240,7 +1218,7 @@ function initSelects(){
   syncAllCsel();
 }
 
-/* ================= 自定义下拉（不支持 base-select 的内核） ================= */
+/* ================= 自定义下拉（v2.4.16: base-select CSS 路径已删，此为唯一实现） ================= */
 let CSEL_MAP = null;
 function syncCselBtn(c){
   const sel = c.sel, v = sel.value;
@@ -1332,7 +1310,8 @@ function cselBuild(sel, placeholder){
 }
 function initCustomSelects(){
   if(CSEL_MAP) { syncAllCsel(); return; }
-  if(CSS.supports && CSS.supports("appearance","base-select")) return;
+  /* v2.4.16: base-select CSS 路径已删——WebKit 触发器 UA 箭头与 .chev 叠加成双箭头，
+     触发器对齐也有 UA 差异；全平台统一 JS 自定义下拉 */
   CSEL_MAP = [
     cselBuild(fromSel, "选择出发站"),
     cselBuild(toSel, "选择目的地")
@@ -1398,9 +1377,15 @@ function setNavChrome(on){
 
 /* v2.4.9 右下角浮钮：重对准 / 定位（高德式） */
 let _mapBtnTop = null;
+const MM_DESKTOP = window.matchMedia("(min-width:1024px)");
 function posMapBtns(){
   const el = document.getElementById("mapbtns");
   if(!el) return false;
+  if(MM_DESKTOP.matches){
+    /* v2.4.16 桌面: panel 右栏化，浮钮固定左下，不再贴 panel 上缘 */
+    el.style.top = ""; el.style.left = "16px"; el.style.bottom = "16px";
+    return true;
+  }
   const pc = panel.getBoundingClientRect();
   const h = el.offsetHeight || 98;
   const t = Math.max(120, pc.top - h - 12);
