@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="v2.4.16">
+<meta name="app-version" content="v2.4.17">
 <meta name="theme-color" content="#0a0e1a">
 <title>银轨导航 · 星穹航线</title>
 <style>
@@ -444,20 +444,19 @@ button,select,input{font-family:inherit}
   .routeopt:hover{border-color:rgba(107,140,255,.5); background:linear-gradient(155deg,rgba(74,108,247,.08),#182142)}
   #gobtn:hover:not(:disabled){filter:brightness(1.12)}
 }
-/* ===== v2.4.16 桌面端重排（≥1024px）：地图全屏 + 右侧控制栏 ===== */
+/* ===== v2.4.16 桌面端重排（≥1024px）：控制栏居左（高德/Google Maps 桌面惯例），地图让位右移 ===== */
 @media (min-width:1024px){
   #panel{
-    left:auto; right:16px; top:68px; bottom:16px; width:384px; max-width:384px;
+    left:16px; right:auto; top:68px; bottom:16px; width:384px; max-width:384px;
     max-height:none; transform:none; border-radius:18px;
     box-shadow:0 14px 36px rgba(0,0,0,.45);
   }
-  #panel.hidden{transform:translateX(110%)}
-  #voicebar{left:16px; right:auto; top:66px; max-width:360px; width:360px; transform:translateY(-6px)}
+  #panel.hidden{transform:translateX(-110%)}
+  #voicebar{left:auto; right:16px; top:66px; max-width:360px; width:360px; transform:translateY(-6px)}
   #voicebar.show{transform:none}
-  #turncard{left:16px; right:auto; bottom:120px; max-width:360px; width:360px; transform:translateY(10px)}
+  #turncard{left:auto; right:16px; bottom:120px; max-width:360px; width:360px; transform:translateY(10px)}
   #turncard.show{transform:none}
-  #topnotice{right:auto; max-width:360px}
-  #mapbtns{right:auto}
+  #topnotice{left:auto; right:16px; max-width:360px}
   .node .nname{font-size:13px; max-width:240px}
 }
 /* ===== v2.4 高德对标：顶部提示条 / 双点连线 / 时长大字 / 导航态全屏 ===== */
@@ -866,12 +865,18 @@ function fitRouteToView(route){
   const tc = document.getElementById("topcluster");
   const pc = panel.getBoundingClientRect();
   const topH = tc ? Math.max(96, tc.getBoundingClientRect().bottom + 8) : 175;
+  /* v2.4.16 桌面: panel 左栏化(不遮挡底部)→横向让位+锚点右移；手机端维持 panel 底部让位逻辑 */
+  const desk = window.matchMedia("(min-width:1024px)").matches;
+  const panelOpen = desk && panel && !panel.classList.contains("hidden");
+  const panelW = panelOpen ? pc.width + 16 : 0;
   const pt = pc.top;
-  const botH = (pt >= MAPH) ? MAPH * 0.42 : Math.max(96, MAPH - pt + 10);
-  const availW = Math.max(120, MAPW * (MAPW >= 900 ? 0.6 : 0.72)); // v2.4.11 宽屏下别占满，留呼吸感
+  const botH = desk ? 24 : ((pt >= MAPH) ? MAPH * 0.42 : Math.max(96, MAPH - pt + 10));
+  const availW = panelOpen ? Math.max(120, MAPW - panelW - 48)
+                           : Math.max(120, MAPW * (MAPW >= 900 ? 0.6 : 0.72)); // v2.4.11 宽屏下别占满，留呼吸感
   const availH = Math.max(110, MAPH - topH - botH);
   const s = clamp(Math.min(availW / bw, availH / bh), 0.85, 4.2);
-  FIT = {s, cx:(x0 + x1) / 2, cy:(y0 + y1) / 2, top:topH, bot:botH};
+  const ax = panelOpen ? (pc.right + 24 + MAPW) / 2 : MAPW * 0.5;
+  FIT = {s, cx:(x0 + x1) / 2, cy:(y0 + y1) / 2, top:topH, bot:botH, ax};
 }
 
 /* ================= 星空 canvas ================= */
@@ -1282,7 +1287,7 @@ function cselBuild(sel, placeholder){
   sel.style.display = "none";
   const btn = wrap.firstElementChild, list = wrap.lastElementChild;
   const items = (sel === toSel ? [{v:"", name:placeholder, ph:true}] : []).concat(
-    STATIONS.map(s => ({v:s.id, s:s})));
+    STATIONS.map(s => ({v:s.id, name:s.name, s:s})));  /* v2.4.16b: 补 name——旧构造缺字段, 下拉站点项全渲染成 "undefined" */
   const opts = [];
   let c0;
   items.forEach(it => {
@@ -1382,10 +1387,11 @@ function posMapBtns(){
   const el = document.getElementById("mapbtns");
   if(!el) return false;
   if(MM_DESKTOP.matches){
-    /* v2.4.16 桌面: panel 右栏化，浮钮固定左下，不再贴 panel 上缘 */
-    el.style.top = ""; el.style.left = "16px"; el.style.bottom = "16px";
+    /* v2.4.16 桌面: panel 左栏化，浮钮固定右下，不再贴 panel 上缘 */
+    el.style.top = ""; el.style.bottom = "16px"; el.style.right = "16px"; el.style.left = "";
     return true;
   }
+  el.style.left = ""; el.style.right = ""; el.style.bottom = "";
   const pc = panel.getBoundingClientRect();
   const h = el.offsetHeight || 98;
   const t = Math.max(120, pc.top - h - 12);
@@ -1919,7 +1925,7 @@ function updateCamera(dt){
     ty = clamp(ty, minY, MAPH * 0.5);
   }else if(FIT && MAPW > 0 && !gesturing){
     ts = FIT.s;
-    tx = MAPW * 0.5 - FIT.cx * ts;
+    tx = (FIT.ax != null ? FIT.ax : MAPW * 0.5) - FIT.cx * ts;
     ty = (MAPH - FIT.bot + FIT.top) / 2 - FIT.cy * ts;
   }
   const k = Math.min(1, Math.max(0.02, dt * 4.2));
