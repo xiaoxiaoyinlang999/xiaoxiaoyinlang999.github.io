@@ -1207,7 +1207,6 @@ function syncOd(){
   toSel.classList.toggle("empty", !toSel.value);
   fromSel.classList.toggle("empty", !fromSel.value);
 }
-  syncAllCsel();
 function initSelects(){
   const opts = STATIONS.map(s =>
     '<option value="' + s.id + '">' + s.name +
@@ -1238,6 +1237,7 @@ function initSelects(){
     syncOd();
   };
   initCustomSelects();
+  syncAllCsel();
 }
 
 /* ================= 自定义下拉（不支持 base-select 的内核） ================= */
