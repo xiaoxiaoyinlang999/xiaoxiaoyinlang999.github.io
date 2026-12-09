@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="v2.4.17">
+<meta name="app-version" content="v2.4.18">
 <meta name="theme-color" content="#0a0e1a">
 <title>银轨导航 · 星穹航线</title>
 <style>
@@ -447,10 +447,12 @@ button,select,input{font-family:inherit}
 /* ===== v2.4.16 桌面端重排（≥1024px）：控制栏居左（高德/Google Maps 桌面惯例），地图让位右移 ===== */
 @media (min-width:1024px){
   #panel{
-    left:16px; right:auto; top:68px; bottom:16px; width:384px; max-width:384px;
+    left:16px; right:auto; top:auto; bottom:16px; width:384px; max-width:384px;
     max-height:none; transform:none; border-radius:18px;
     box-shadow:0 14px 36px rgba(0,0,0,.45);
   }
+  /* topcluster(起终点/载具/提示)也进左栏, panel.top 由 posPanelDesktop 按 topcluster 底缘动态对齐 */
+  #topcluster{ left:16px; right:auto; top:68px; width:384px; max-width:384px }
   #panel.hidden{transform:translateX(-110%)}
   #voicebar{left:auto; right:16px; top:66px; max-width:360px; width:360px; transform:translateY(-6px)}
   #voicebar.show{transform:none}
@@ -864,9 +866,9 @@ function fitRouteToView(route){
   const bw = Math.max(60, x1 - x0), bh = Math.max(60, y1 - y0);
   const tc = document.getElementById("topcluster");
   const pc = panel.getBoundingClientRect();
-  const topH = tc ? Math.max(96, tc.getBoundingClientRect().bottom + 8) : 175;
   /* v2.4.16 桌面: panel 左栏化(不遮挡底部)→横向让位+锚点右移；手机端维持 panel 底部让位逻辑 */
   const desk = window.matchMedia("(min-width:1024px)").matches;
+  const topH = desk ? 16 : (tc ? Math.max(96, tc.getBoundingClientRect().bottom + 8) : 175);
   const panelOpen = desk && panel && !panel.classList.contains("hidden");
   const panelW = panelOpen ? pc.width + 16 : 0;
   const pt = pc.top;
@@ -1383,7 +1385,17 @@ function setNavChrome(on){
 /* v2.4.9 右下角浮钮：重对准 / 定位（高德式） */
 let _mapBtnTop = null;
 const MM_DESKTOP = window.matchMedia("(min-width:1024px)");
+function posPanelDesktop(){
+  /* v2.4.18: 桌面 panel.top 对齐 topcluster 底缘; 导航态 topcluster 隐身时收拢到顶栏下 */
+  if(!MM_DESKTOP.matches){ panel.style.top = ""; return; }
+  const nav = document.body.classList.contains("navon");
+  const tc = document.getElementById("topcluster");
+  const b = nav ? 58 : (tc ? tc.getBoundingClientRect().bottom : 58);
+  panel.style.top = Math.min(Math.max(b + 12, 120), Math.max(240, window.innerHeight - 180)) + "px";
+}
+try{ new ResizeObserver(posPanelDesktop).observe(document.getElementById("topcluster")); }catch(e){}
 function posMapBtns(){
+  posPanelDesktop();
   const el = document.getElementById("mapbtns");
   if(!el) return false;
   if(MM_DESKTOP.matches){
