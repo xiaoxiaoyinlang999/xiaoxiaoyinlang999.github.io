@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="v2.4.13">
+<meta name="app-version" content="v2.4.14">
 <meta name="theme-color" content="#0a0e1a">
 <title>银轨导航 · 星穹航线</title>
 <style>
@@ -122,16 +122,26 @@ button,select,input{font-family:inherit}
 /* 起终点 */
 .odrow{display:flex; flex-direction:column; gap:6px; margin-bottom:8px}
 .odfield{
-  display:flex; align-items:center; gap:9px; height:38px;
-  background:var(--card); border:1px solid var(--line); border-radius:11px; padding:0 12px;
+  position:relative; display:flex; align-items:center; gap:9px; height:40px;
+  background:var(--card); border:1px solid var(--line); border-radius:12px; padding:0 32px 0 12px;
+  transition:border-color .18s var(--ease), background-color .18s var(--ease);
 }
-.odfield .tag{font-size:11px; font-weight:700; width:18px; text-align:center; flex:none; color:var(--ink2)}
+.odfield:hover{border-color:#3a466f}
+.odfield:focus-within{border-color:var(--blue2); background-color:#171f3e}
+.odfield .tag{font-size:11px; font-weight:700; width:20px; text-align:center; flex:none; letter-spacing:.08em}
 .odfield .tag.go{color:var(--gold)}
+.odfield .tag.to{color:var(--blue2)}
 .odfield select{
-  flex:1; height:100%; background:none; border:0; color:var(--ink); font-size:14px;
-  outline:none; appearance:none; -webkit-appearance:none; min-width:0;
+  flex:1; height:100%; background:none; border:0; color:var(--ink); font-size:14px; font-weight:500;
+  outline:none; appearance:none; -webkit-appearance:none; min-width:0; cursor:pointer;
 }
+.odfield select.empty{color:var(--ink2); font-weight:400}
 .odfield select option{background:var(--card); color:var(--ink)}
+.odfield .chev{
+  position:absolute; right:10px; top:50%; transform:translateY(-50%);
+  pointer-events:none; color:var(--ink2); transition:color .18s var(--ease);
+}
+.odfield:hover .chev{color:var(--ink)}
 /* 路线方案卡 */
 #routes{
   display:flex; gap:8px; overflow-x:auto; overflow-y:hidden; margin-bottom:6px;
@@ -508,13 +518,15 @@ body.navon #topcluster{opacity:0; transform:translateY(-10px); pointer-events:no
           <div class="odfield">
             <span class="tag go">起</span>
             <select id="fromSel" aria-label="出发站"></select>
+            <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
           </div>
           <div class="odfield">
-            <span class="tag">终</span>
+            <span class="tag to">终</span>
             <select id="toSel" aria-label="到达站"></select>
+            <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
           </div>
         </div>
-        <button id="swapbtn" aria-label="交换出发站与到达站">⇅</button>
+        <button id="swapbtn" aria-label="交换出发站与到达站"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14M8 19l-3.5-3.5M8 19l3.5-3.5M16 19V5M16 5l-3.5 3.5M16 5l3.5 3.5"/></svg></button>
       </div>
     </div>
     <div id="vehicletabs" role="tablist" aria-label="乘坐方式"></div>
@@ -1133,17 +1145,23 @@ function updateShipIdle(){
 }
 
 /* ================= 规划逻辑 ================= */
+function syncOd(){
+  toSel.classList.toggle("empty", !toSel.value);
+  fromSel.classList.toggle("empty", !fromSel.value);
+}
 function initSelects(){
   const opts = STATIONS.map(s => '<option value="' + s.id + '">' + s.name + '</option>').join("");
   fromSel.innerHTML = opts;
   toSel.innerHTML = '<option value="">选择目的地</option>' + opts;
   fromSel.value = STATE.from;
   toSel.value = STATE.to;
+  syncOd();
   fromSel.onchange = () => {
     STATE.from = fromSel.value;
     if(STATE.to === STATE.from){ STATE.to = ""; toSel.value = ""; }
     markSelected();
     refreshPlan();
+    syncOd();
   };
   toSel.onchange = () => {
     if(toSel.value && toSel.value === STATE.from){
@@ -1153,6 +1171,7 @@ function initSelects(){
     STATE.to = toSel.value;
     markSelected();
     refreshPlan();
+    syncOd();
   };
 }
 
@@ -1167,6 +1186,7 @@ function pickStation(id){
   toSel.value = id;
   markSelected();
   refreshPlan();
+  syncOd();
 }
 
 function renderRoutes(){
